@@ -20,6 +20,6 @@ jobs:
           set sftp:auto-confirm yes
           set net:max-retries 2
           set net:timeout 20
-          mirror -R --verbose --parallel=2 --exclude-glob api/config.php --exclude-glob api/data/ --exclude-glob .DS_Store ./public anzeigen
+          mirror -R --verbose --parallel=2 --exclude-glob api/config.php --exclude-glob api/data/ --exclude-glob .DS_Store ./public .
           bye
           EOF
