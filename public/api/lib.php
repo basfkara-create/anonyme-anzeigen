@@ -1,0 +1,260 @@
+<?php
+declare(strict_types=1);
+date_default_timezone_set('Europe/Berlin');
+mb_internal_encoding('UTF-8');
+$GLOBALS['cfg'] = require __DIR__.'/config.php';
+function cfg(string $k, $d = null) { return $GLOBALS['cfg'][$k] ?? $d; }
+
+const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
+const ADULT_CAT = 'Kennenlernen 18+';
+const WALK_CAT = 'Spaziergang & Treffen';
+const TAGS = ['fetisch','paare','massage','freundschaft','einmalig','beziehung','nurchat','spaziergang','ausgehen','ichsahdich'];
+const REASONS = ['Fordert Geld','Betrug / Fake','Minderjährig','Gestohlene Fotos / Daten','Beleidigung / Drohung / Mobbing','Anderes'];
+const CITIES = [
+ 'Berlin'=>[52.520,13.405],'Hamburg'=>[53.551,9.994],'München'=>[48.137,11.575],'Köln'=>[50.938,6.960],
+ 'Frankfurt am Main'=>[50.110,8.682],'Stuttgart'=>[48.775,9.182],'Düsseldorf'=>[51.228,6.774],'Leipzig'=>[51.340,12.375],
+ 'Dortmund'=>[51.514,7.468],'Essen'=>[51.456,7.012],'Bremen'=>[53.079,8.802],'Dresden'=>[51.050,13.738],
+ 'Hannover'=>[52.375,9.732],'Nürnberg'=>[49.452,11.077],'Duisburg'=>[51.435,6.763],'Bochum'=>[51.482,7.216],
+ 'Wuppertal'=>[51.256,7.150],'Bielefeld'=>[52.021,8.533],'Bonn'=>[50.737,7.098],'Münster'=>[51.961,7.629],
+ 'Paderborn'=>[51.719,8.754],'Detmold'=>[51.936,8.873],'Horn-Bad Meinberg'=>[51.884,8.973],'Karlsruhe'=>[49.007,8.404],
+ 'Mannheim'=>[49.489,8.467],'Augsburg'=>[48.370,10.898],'Wiesbaden'=>[50.083,8.240],'Mainz'=>[49.999,8.274],
+ 'Kassel'=>[51.312,9.480],'Kiel'=>[54.323,10.123],'Rostock'=>[54.092,12.099],'Erfurt'=>[50.978,11.029],
+ 'Gelsenkirchen'=>[51.517,7.086],'Mönchengladbach'=>[51.195,6.442],'Braunschweig'=>[52.268,10.527],
+ 'Chemnitz'=>[50.833,12.924],'Halle (Saale)'=>[51.483,11.970],'Magdeburg'=>[52.131,11.640],
+ 'Freiburg'=>[47.999,7.842],'Lübeck'=>[53.866,10.687],'Osnabrück'=>[52.280,8.047],'Göttingen'=>[51.534,9.935],
+];
+
+function db(): PDO {
+  static $pdo = null;
+  if ($pdo) return $pdo;
+  if (cfg('driver','mysql') === 'sqlite') {
+    $p = cfg('sqlite_path'); @mkdir(dirname($p), 0777, true);
+    $pdo = new PDO('sqlite:'.$p);
+  } else {
+    $pdo = new PDO('mysql:host='.cfg('db_host').';dbname='.cfg('db_name').';charset=utf8mb4', cfg('db_user'), cfg('db_pass'));
+  }
+  $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+  $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+  return $pdo;
+}
+function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
+function lastid(): int { return (int)db()->lastInsertId(); }
+
+function out($data, int $code = 200): void {
+  http_response_code($code);
+  header('Content-Type: application/json; charset=utf-8');
+  header('Cache-Control: no-store');
+  echo json_encode($data, JSON_UNESCAPED_UNICODE);
+  exit;
+}
+function fail(string $msg, int $code = 400, array $extra = []): void { out(array_merge(['ok'=>false,'error'=>$msg], $extra), $code); }
+function body(): array {
+  static $b = null;
+  if ($b === null) { $b = json_decode(file_get_contents('php://input') ?: '[]', true); if (!is_array($b)) $b = []; }
+  return $b;
+}
+function need_post(): void { if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('POST erforderlich', 405); }
+function ip_hash(): string { return substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '0').cfg('salt','x')), 0, 32); }
+function clean(string $s, int $max): string {
+  $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $s) ?? '';
+  return mb_substr(trim($s), 0, $max);
+}
+
+/* ---------- Schema ---------- */
+function install_schema(): array {
+  $my = cfg('driver','mysql') !== 'sqlite';
+  $pk = $my ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+  $tail = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+  $t = [
+   "CREATE TABLE users (id $pk, token_hash VARCHAR(64) NOT NULL UNIQUE, recovery_hash VARCHAR(64), email VARCHAR(190), email_hash VARCHAR(64), verified INT NOT NULL DEFAULT 0, created INT NOT NULL, ip_hash VARCHAR(32))$tail",
+   "CREATE TABLE sessions (id $pk, user_id INT NOT NULL, token_hash VARCHAR(64) NOT NULL UNIQUE, created INT NOT NULL)$tail",
+   "CREATE TABLE logincodes (id $pk, email_hash VARCHAR(64) NOT NULL, code_hash VARCHAR(64) NOT NULL, exp INT NOT NULL, tries INT NOT NULL DEFAULT 0)$tail",
+   "CREATE TABLE codes (id $pk, user_id INT NOT NULL, email VARCHAR(190) NOT NULL, code_hash VARCHAR(64) NOT NULL, exp INT NOT NULL, tries INT NOT NULL DEFAULT 0)$tail",
+   "CREATE TABLE ads (id $pk, user_id INT NOT NULL, cat VARCHAR(40) NOT NULL, nick VARCHAR(30) NOT NULL, g VARCHAR(10) NOT NULL, want VARCHAR(10), byear INT NOT NULL, city VARCHAR(40) NOT NULL, text TEXT NOT NULL, fin INT NULL, created INT NOT NULL, expires INT NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'ok', reply_mode VARCHAR(10) NOT NULL, ip_hash VARCHAR(32), consent INT NOT NULL DEFAULT 0, boost INT NOT NULL DEFAULT 0, kind VARCHAR(6) NOT NULL DEFAULT 'biete', tags VARCHAR(120) NOT NULL DEFAULT '')$tail",
+   "CREATE TABLE threads (id $pk, ad_id INT NOT NULL, buyer_id INT NOT NULL, seller_id INT NOT NULL, created INT NOT NULL, last_msg INT NOT NULL, notified_seller INT NOT NULL DEFAULT 0, notified_buyer INT NOT NULL DEFAULT 0, seen_b INT NOT NULL DEFAULT 0, seen_s INT NOT NULL DEFAULT 0, del_b INT NOT NULL DEFAULT 0, del_s INT NOT NULL DEFAULT 0, UNIQUE (ad_id, buyer_id))$tail",
+   "CREATE TABLE messages (id $pk, thread_id INT NOT NULL, sender_id INT NOT NULL, text TEXT NOT NULL, created INT NOT NULL, photo_id INT NULL)$tail",
+   "CREATE TABLE reports (id $pk, ad_id INT NOT NULL, reporter_id INT NOT NULL, reason VARCHAR(60) NOT NULL, evidence TEXT, created INT NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'open', UNIQUE (ad_id, reporter_id))$tail",
+   "CREATE TABLE bans (id $pk, type VARCHAR(10) NOT NULL, value VARCHAR(190) NOT NULL, until INT NOT NULL, reason VARCHAR(200), created INT NOT NULL)$tail",
+   "CREATE TABLE rate (k VARCHAR(100) PRIMARY KEY, n INT NOT NULL, exp INT NOT NULL)$tail",
+   "CREATE TABLE meta (k VARCHAR(40) PRIMARY KEY, v VARCHAR(200))$tail",
+   "CREATE TABLE photos (id $pk, thread_id INT NOT NULL, user_id INT NOT NULL, data ".($my ? 'MEDIUMTEXT' : 'TEXT')." NOT NULL, created INT NOT NULL, keep INT NOT NULL DEFAULT 0)$tail",
+   "CREATE TABLE sysmsg (id $pk, user_id INT NOT NULL, code VARCHAR(20) NOT NULL, ref INT NOT NULL DEFAULT 0, created INT NOT NULL, seen INT NOT NULL DEFAULT 0)$tail",
+   "CREATE INDEX idx_photos_thread ON photos (thread_id)",
+   "CREATE INDEX idx_sys_user ON sysmsg (user_id)",
+   "CREATE INDEX idx_ads_list ON ads (status, expires)",
+   "CREATE INDEX idx_ads_user ON ads (user_id)",
+   "CREATE INDEX idx_msg_thread ON messages (thread_id, id)",
+   "CREATE INDEX idx_thr_buyer ON threads (buyer_id)",
+   "CREATE INDEX idx_thr_seller ON threads (seller_id)",
+   "CREATE INDEX idx_bans ON bans (type, value)",
+  ];
+  $alters = [
+   "ALTER TABLE ads ADD COLUMN kind VARCHAR(6) NOT NULL DEFAULT 'biete'",
+   "ALTER TABLE ads ADD COLUMN tags VARCHAR(120) NOT NULL DEFAULT ''",
+   "ALTER TABLE threads ADD COLUMN seen_b INT NOT NULL DEFAULT 0",
+   "ALTER TABLE threads ADD COLUMN seen_s INT NOT NULL DEFAULT 0",
+   "ALTER TABLE threads ADD COLUMN del_b INT NOT NULL DEFAULT 0",
+   "ALTER TABLE threads ADD COLUMN del_s INT NOT NULL DEFAULT 0",
+   "ALTER TABLE messages ADD COLUMN photo_id INT NULL",
+  ];
+  $log = [];
+  foreach ($t as $sql) {
+    try { db()->exec($sql); $log[] = 'ok: '.substr($sql, 0, 40); }
+    catch (Throwable $e) {
+      $m = $e->getMessage();
+      if (stripos($m,'exists') !== false || stripos($m,'Duplicate') !== false) $log[] = 'schon da: '.substr($sql, 0, 40);
+      else throw $e;
+    }
+  }
+  foreach ($alters as $sql) {
+    try { db()->exec($sql); $log[] = 'ok: '.substr($sql, 0, 50); } catch (Throwable $e) { /* Spalte gibt es schon */ }
+  }
+  q("UPDATE ads SET kind='suche', cat='Waren' WHERE cat='Gesuche'");
+  q("UPDATE ads SET cat='Waren' WHERE cat='Verkaufen'");
+  return $log;
+}
+
+/* ---------- Nutzer, Sperren, Limits ---------- */
+function cookie_set(string $name, string $val, int $days): void {
+  setcookie($name, $val, ['expires'=>time()+86400*$days, 'path'=>'/', 'httponly'=>true, 'samesite'=>'Lax', 'secure'=>!empty($_SERVER['HTTPS'])]);
+  $_COOKIE[$name] = $val;
+}
+function user(bool $create = false): ?array {
+  static $u = false;
+  if ($u !== false && ($u !== null || !$create)) return $u;
+  $u = null;
+  $t = $_COOKIE['iid'] ?? '';
+  if (preg_match('/^[a-f0-9]{64}$/', $t)) $u = q('SELECT * FROM users WHERE token_hash=?', [hash('sha256', $t)])->fetch() ?: null;
+  if (!$u && preg_match('/^[a-f0-9]{64}$/', $t)) $u = q('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?', [hash('sha256', $t)])->fetch() ?: null;
+  if (!$u && $create) {
+    $t = bin2hex(random_bytes(32));
+    q('INSERT INTO users (token_hash, created, ip_hash) VALUES (?,?,?)', [hash('sha256', $t), time(), ip_hash()]);
+    cookie_set('iid', $t, 400);
+    $u = q('SELECT * FROM users WHERE id=?', [lastid()])->fetch();
+    q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$u['id'], 'welcome', 0, time()]);
+  }
+  return $u;
+}
+function banned(?array $u): bool {
+  $now = time();
+  $chk = [['ip', ip_hash()]];
+  if ($u) { $chk[] = ['user', (string)$u['id']]; if (!empty($u['email_hash'])) $chk[] = ['email', $u['email_hash']]; }
+  foreach ($chk as [$ty, $v]) {
+    if (q('SELECT 1 FROM bans WHERE type=? AND value=? AND until>?', [$ty, $v, $now])->fetch()) return true;
+  }
+  return false;
+}
+function need_user(): array {
+  $u = user(true);
+  if (banned($u)) fail('Du bist gesperrt. Wenn du das für einen Fehler hältst, schreibe an die Adresse im Impressum.', 403);
+  return $u;
+}
+function rate(string $act, int $max, int $win): void {
+  $now = time(); $bucket = intdiv($now, $win);
+  $k = substr($act.':'.ip_hash().':'.$bucket, 0, 100);
+  $s = q('UPDATE rate SET n=n+1 WHERE k=?', [$k]);
+  if ($s->rowCount() === 0) { q('INSERT INTO rate (k,n,exp) VALUES (?,?,?)', [$k, 1, ($bucket+2)*$win]); $n = 1; }
+  else $n = (int)q('SELECT n FROM rate WHERE k=?', [$k])->fetchColumn();
+  if ($n > $max) fail('Zu viele Versuche. Bitte warte etwas.', 429);
+}
+
+/* ---------- Hilfen ---------- */
+function dist_km(string $a, string $b): int {
+  if (!isset(CITIES[$a], CITIES[$b])) return 9999;
+  if ($a === $b) return 0;
+  [$la1,$lo1] = CITIES[$a]; [$la2,$lo2] = CITIES[$b];
+  $r = 6371; $p1 = deg2rad($la1); $p2 = deg2rad($la2);
+  $dl = deg2rad($la2-$la1); $dn = deg2rad($lo2-$lo1);
+  $h = sin($dl/2)**2 + cos($p1)*cos($p2)*sin($dn/2)**2;
+  return (int)round(2*$r*asin(min(1, sqrt($h))));
+}
+function adult_ok(): bool {
+  $c = $_COOKIE['adult'] ?? '';
+  if (!preg_match('/^(\d+)\.([a-f0-9]{32})$/', $c, $m)) return false;
+  return hash_equals(substr(hash_hmac('sha256', 'adult'.$m[1], cfg('salt','x')), 0, 32), $m[2]) && (int)$m[1] > time() - 86400*180;
+}
+function adult_set(): void {
+  $ts = time();
+  cookie_set('adult', $ts.'.'.substr(hash_hmac('sha256', 'adult'.$ts, cfg('salt','x')), 0, 32), 180);
+}
+function send_mail(string $to, string $subject, string $text): void {
+  if (cfg('debug', false)) { @file_put_contents(__DIR__.'/../../data/mail.log', date('c')." TO $to | $subject | $text\n", FILE_APPEND); return; }
+  $h = 'From: '.cfg('site_name').' <'.cfg('mail_from').">\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+  @mail($to, '=?UTF-8?B?'.base64_encode($subject).'?=', $text, $h);
+}
+function age_of(int $byear): int { return (int)date('Y') - $byear; }
+function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array {
+  $seller = q('SELECT verified FROM users WHERE id=?', [$a['user_id']])->fetch();
+  $by = (int)$a['byear'];
+  return [
+    'id'=>(int)$a['id'], 'cat'=>$a['cat'], 'nick'=>$a['nick'], 'g'=>$a['g'], 'want'=>$a['want'], 'age'=>$by > 0 ? age_of($by) : null,
+    'kind'=>$a['kind'] ?? 'biete', 'tags'=>array_values(array_filter(explode(',', (string)($a['tags'] ?? '')))),
+    'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : 0,
+    'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
+    'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'],
+    'boost'=>(int)($a['boost'] ?? 0), 'mine'=>$viewerId !== null && (int)$a['user_id'] === $viewerId, 'status'=>$a['status'],
+  ];
+}
+
+/* ---------- Suche ---------- */
+function norm(string $s): string {
+  $s = mb_strtolower($s);
+  $s = strtr($s, ['ß'=>'ss','ä'=>'a','ö'=>'o','ü'=>'u','é'=>'e','è'=>'e','ё'=>'е','ґ'=>'г','ї'=>'і']);
+  return $s;
+}
+function search_match(string $hay, string $query): bool {
+  $words = preg_split('/\s+/u', norm(trim($query)), -1, PREG_SPLIT_NO_EMPTY);
+  foreach ($words as $w) {
+    $alts = [$w];
+    $w2 = preg_replace_callback('/(?<=[bcdfghjklmnpqrstvwxz])(ae|oe|ue)/u', fn($m) => $m[1][0], $w);
+    if ($w2 !== null && $w2 !== $w) $alts[] = $w2;
+    $ok = false;
+    foreach ($alts as $x) if (mb_strpos($hay, $x) !== false) { $ok = true; break; }
+    if (!$ok) return false;
+  }
+  return true;
+}
+
+/* ---------- Fotos ---------- */
+function photo_process(string $b64): string {
+  if (!function_exists('imagecreatefromstring')) fail('Fotos sind auf diesem Server nicht verfügbar.', 503);
+  $b64 = preg_replace('~^data:[^,]*,~', '', $b64) ?? '';
+  if (strlen($b64) > 2800000) fail('Foto ist zu groß.', 413);
+  $raw = base64_decode($b64, true);
+  if ($raw === false || strlen($raw) < 100) fail('Foto konnte nicht verarbeitet werden.');
+  $info = @getimagesizefromstring($raw);
+  if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] * $info[1] > 40000000) fail('Foto konnte nicht verarbeitet werden.');
+  $im = @imagecreatefromstring($raw);
+  if (!$im) fail('Foto konnte nicht verarbeitet werden.');
+  $w = imagesx($im); $h = imagesy($im); $m = max($w, $h);
+  if ($m > 1280) {
+    $s = 1280 / $m; $n = imagescale($im, (int)round($w * $s), (int)round($h * $s));
+    if ($n) { imagedestroy($im); $im = $n; }
+  }
+  ob_start(); imagejpeg($im, null, 80); $out = (string)ob_get_clean(); imagedestroy($im);   // neu kodiert = keine EXIF/GPS-Daten mehr
+  return $out;
+}
+
+function purge(): void {
+  $now = time();
+  $last = (int)(q("SELECT v FROM meta WHERE k='purge'")->fetchColumn() ?: 0);
+  if ($last > $now - 21600) return;
+  q("DELETE FROM meta WHERE k='purge'"); q("INSERT INTO meta (k,v) VALUES ('purge',?)", [(string)$now]);
+  $cut = $now - 86400 * (int)cfg('ip_keep_days', 30);
+  q('UPDATE ads SET ip_hash=NULL WHERE created<?', [$cut]);
+  q('UPDATE users SET ip_hash=NULL WHERE created<?', [$cut]);
+  q('DELETE FROM rate WHERE exp<?', [$now]);
+  q('DELETE FROM codes WHERE exp<?', [$now - 3600]);
+  q('DELETE FROM logincodes WHERE exp<?', [$now - 3600]);
+  q('DELETE FROM bans WHERE until<?', [$now - 86400*30]);
+  // Fotos aelter als photo_keep_days loeschen (ausser als Beleg einer Meldung gesichert)
+  q('DELETE FROM photos WHERE created<? AND keep=0', [$now - 86400 * (int)cfg('photo_keep_days', 90)]);
+  q('DELETE FROM sysmsg WHERE created<?', [$now - 86400 * 90]);
+  // Abgelaufene Anzeigen nach 30 Tagen loeschen, ausser sie haben offene Meldungen
+  $old = q("SELECT id FROM ads WHERE expires<? AND id NOT IN (SELECT ad_id FROM reports WHERE status='open')", [$now - 86400*30])->fetchAll(PDO::FETCH_COLUMN);
+  foreach ($old as $id) {
+    $th = q('SELECT id FROM threads WHERE ad_id=?', [$id])->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($th as $tid) { q('DELETE FROM messages WHERE thread_id=?', [$tid]); q('DELETE FROM photos WHERE thread_id=? AND keep=0', [$tid]); }
+    q('DELETE FROM threads WHERE ad_id=?', [$id]); q('DELETE FROM reports WHERE ad_id=?', [$id]); q('DELETE FROM ads WHERE id=?', [$id]);
+  }
+}

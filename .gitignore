@@ -1,0 +1,6 @@
+public/api/config.php
+public/api/data/
+*.sqlite
+*.sqlite3
+*.db
+.env

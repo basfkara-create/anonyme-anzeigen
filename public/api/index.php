@@ -1,0 +1,422 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/lib.php';
+$a = $_GET['a'] ?? '';
+try {
+  purge_safe();
+  switch ($a) {
+    case 'cities':  act_cities();
+    case 'list':    act_list();
+    case 'adult':   need_post(); act_adult();
+    case 'me':      act_me();
+    case 'post':    need_post(); act_post();
+    case 'ad_delete': need_post(); act_ad_delete();
+    case 'ad_renew':  need_post(); act_ad_renew();
+    case 'reply':   need_post(); act_reply();
+    case 'send':    need_post(); act_send();
+    case 'threads': act_threads();
+    case 'thread':  act_thread();
+    case 'thread_delete': need_post(); act_thread_delete();
+    case 'sys_seen': need_post(); act_sys_seen();
+    case 'img':     act_img();
+    case 'report':  need_post(); act_report();
+    case 'email_start':  need_post(); act_email_start();
+    case 'email_verify': need_post(); act_email_verify();
+    case 'login_start':  need_post(); act_login_start();
+    case 'login_verify': need_post(); act_login_verify();
+    case 'logout':       need_post(); act_logout();
+    default: fail('Unbekannte Aktion', 404);
+  }
+} catch (Throwable $e) {
+  error_log('board api: '.$e->getMessage());
+  fail(cfg('debug', false) ? $e->getMessage() : 'Serverfehler', 500);
+}
+function purge_safe(): void { try { purge(); } catch (Throwable $e) {} }
+
+function act_cities(): void {
+  $c = [];
+  foreach (CITIES as $n => $xy) $c[] = ['n'=>$n, 'lat'=>$xy[0], 'lng'=>$xy[1]];
+  out(['ok'=>true, 'cities'=>$c, 'cats'=>CATS, 'tags'=>TAGS]);
+}
+function act_adult(): void {
+  $b = body(); $y = (int)($b['year'] ?? 0); $ok = !empty($b['confirm']);
+  if (!$ok || $y < 1900 || $y > (int)date('Y') - 19) fail('Du musst mindestens 18 Jahre alt sein.', 403);
+  adult_set(); out(['ok'=>true]);
+}
+
+/* ---------- Liste, Suche, automatischer Umkreis ---------- */
+function act_list(): void {
+  $u = user(false);
+  $city = (string)($_GET['city'] ?? 'Berlin'); if (!isset(CITIES[$city])) $city = 'Berlin';
+  $rawR = (string)($_GET['radius'] ?? 'auto');
+  $cat = (string)($_GET['cat'] ?? '');
+  $kind = (string)($_GET['kind'] ?? '');
+  $nofin = !empty($_GET['nofin']);
+  $qs = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 60));
+  $tag = (string)($_GET['tag'] ?? '');
+  $ag = (string)($_GET['ag'] ?? ''); $aw = (string)($_GET['aw'] ?? '');
+  if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
+  $sql = "SELECT * FROM ads WHERE status='ok' AND expires>?";
+  $p = [time()];
+  if ($cat !== '' && in_array($cat, CATS, true)) { $sql .= ' AND cat=?'; $p[] = $cat; }
+  elseif (!adult_ok()) { $sql .= ' AND cat<>?'; $p[] = ADULT_CAT; }  // "Alle" zeigt 18+ nur nach Bestätigung
+  if (in_array($kind, ['biete','suche'], true) && $cat !== ADULT_CAT) { $sql .= ' AND kind=?'; $p[] = $kind; }
+  if ($nofin) $sql .= ' AND (fin IS NULL OR fin=0)';
+  if (in_array($tag, TAGS, true)) { $sql .= ' AND tags LIKE ?'; $p[] = '%,'.$tag.',%'; }
+  if (in_array($ag, ['m','w','d'], true)) { $sql .= ' AND g=?'; $p[] = $ag; }
+  if (in_array($aw, ['m','w','d'], true)) { $sql .= " AND (want=? OR want='alle' OR want IS NULL)"; $p[] = $aw; }
+  $sql .= ' ORDER BY created DESC LIMIT '.($qs !== '' ? 3000 : 600);
+  $rows = q($sql, $p)->fetchAll();
+  $cands = [];
+  foreach ($rows as $r) {
+    $mine = $u && (int)$r['user_id'] === (int)$u['id'];
+    if ($qs !== '' && !$mine) {
+      $hay = norm($r['nick'].' '.$r['text'].' '.$r['city'].' '.$r['cat'].' '.($r['tags'] ?? ''));
+      if (!search_match($hay, $qs)) continue;
+    }
+    $cands[] = [$r, dist_km($city, $r['city']), $mine];
+  }
+  $steps = [10, 30, 50, 100, 300, 1000];
+  $auto = ($rawR === 'auto' || $rawR === '');
+  if ($auto) {
+    $used = 1000;
+    foreach ($steps as $s) {
+      $n = 0; foreach ($cands as $c) if (!$c[2] && $c[1] <= $s) $n++;
+      if ($n >= 5) { $used = $s; break; }
+    }
+  } else $used = max(5, min(1000, (int)$rawR));
+  $res = [];
+  foreach ($cands as [$r, $d, $mine]) {
+    if ($d > $used && !$mine) continue;
+    $res[] = ad_view($r, $city, $u ? (int)$u['id'] : null);
+  }
+  $now = time();
+  usort($res, fn($x, $y) => [($x['boost'] ?? 0) > $now ? 0 : 1, $x['km'] > 0 ? 1 : 0, $x['km']] <=> [($y['boost'] ?? 0) > $now ? 0 : 1, $y['km'] > 0 ? 1 : 0, $y['km']]);
+  out(['ok'=>true,'ads'=>array_slice($res, 0, 100),'adult'=>adult_ok(),'radius'=>$used,'auto'=>$auto,'widened'=>$auto && $used > 10]);
+}
+
+function unread_total(array $u): int {
+  $n = 0;
+  $rows = q('SELECT id, buyer_id, seen_b, seen_s, del_b, del_s FROM threads WHERE buyer_id=? OR seller_id=?', [$u['id'], $u['id']])->fetchAll();
+  foreach ($rows as $r) {
+    $isB = (int)$r['buyer_id'] === (int)$u['id'];
+    if ($isB ? (int)$r['del_b'] : (int)$r['del_s']) continue;
+    $n += (int)q('SELECT COUNT(*) FROM messages WHERE thread_id=? AND id>? AND sender_id<>?', [$r['id'], $isB ? $r['seen_b'] : $r['seen_s'], $u['id']])->fetchColumn();
+  }
+  $n += (int)q('SELECT COUNT(*) FROM sysmsg WHERE user_id=? AND seen=0', [$u['id']])->fetchColumn();
+  return $n;
+}
+function act_me(): void {
+  $u = user(false);
+  if (!$u) out(['ok'=>true,'status'=>'anon','ads'=>[],'unread'=>0,'adult'=>adult_ok(),'limits'=>['maxDays'=>3,'perDay'=>1]]);
+  $ads = q("SELECT * FROM ads WHERE user_id=? AND expires>? AND status<>'del' ORDER BY created DESC", [$u['id'], time() - 86400*3])->fetchAll();
+  out(['ok'=>true,'status'=>(int)$u['verified'] === 1 ? 'verified' : 'anon','email'=>$u['email'] ? preg_replace('/(^.).*(@.*$)/', '$1***$2', $u['email']) : null,
+       'ads'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), $ads), 'adult'=>adult_ok(),
+       'limits'=>limits($u), 'unread'=>unread_total($u)]);
+}
+function limits(array $u): array {
+  $v = (int)$u['verified'] === 1;
+  return ['maxDays'=>$v ? 30 : 3, 'perDay'=>$v ? 5 : 1];
+}
+
+function bad_text(string $t, string $cat = ''): ?string {
+  if (mb_strlen($t) < 15) return 'Der Text ist zu kurz (mindestens 15 Zeichen).';
+  if (preg_match('~https?://|www\.|\.(de|com|net|org|ru|io|me)\b~iu', $t)) return 'Links sind in Anzeigen nicht erlaubt.';
+  if (preg_match('/@\S/u', $t)) return 'Bitte keine Adressen oder Nutzernamen mit @ in der Anzeige. Nutze den Chat hier.';
+  if (preg_match('/(\+?\d[\s\-\/().]*){8,}/u', $t)) return 'Bitte keine Telefonnummern in der Anzeige. Nutze den Chat hier.';
+  $low = mb_strtolower($t);
+  if ($cat === ADULT_CAT && preg_match('/\d\s*(€|eur\b|euro|,-)|(€|eur\b|euro)\s*\d/iu', $t)) return 'Im Bereich „Kennenlernen 18+“ sind keine Geldbeträge erlaubt.';
+  if (preg_match('/armbrust|crossbow/u', $low) && !preg_match('/ab 18|18\+|volljährig|nur an erwachsene/u', $low)) return 'Armbrust: Bitte schreibe „nur ab 18“ in den Text.';
+  if (preg_match('/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/u', $low) && !preg_match('/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/u', $low)) return 'Medizingeräte: Bitte angeben, ob das Gerät defekt (nur Ersatzteile) oder geprüft ist.';
+  if (preg_match('/kokain|heroin|amphetamin|crystal meth|marihuana|cannabis|haschisch|ecstasy|lsd\b|schusswaffe|pistole|revolver|maschinenpistole|munition|sprengstoff|falschgeld|gefälschte? (ausweis|führerschein|papiere)|gestohlen/u', $low)) return 'Das ist hier nicht erlaubt (Drogen, Schusswaffen, Fälschungen, Diebesgut).';
+  $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($t), -1, PREG_SPLIT_NO_EMPTY);
+  foreach ((array)cfg('badwords', []) as $w) if (in_array($w, $words, true)) return 'Das Wort „'.$w.'“ ist hier nicht erlaubt.';
+  return null;
+}
+
+function act_post(): void {
+  $u = need_user(); rate('post', 10, 3600);
+  $b = body(); $lim = limits($u);
+  $cat = (string)($b['cat'] ?? ''); if (!in_array($cat, CATS, true)) fail('Kategorie fehlt.');
+  if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
+  if (empty($b['consent'])) fail('Bitte bestätige die Veröffentlichung.');
+  $people = ($cat === ADULT_CAT || $cat === WALK_CAT);   // nur hier sind Angaben zur Person nötig
+  $kind = in_array(($b['kind'] ?? ''), ['biete','suche'], true) ? $b['kind'] : 'biete';
+  $g = ''; $want = null; $byear = 0; $tags = '';
+  if ($people) {
+    $g = (string)($b['g'] ?? ''); if (!in_array($g, ['m','w','d'], true)) fail('Bitte „Ich bin“ wählen.');
+    $want = in_array(($b['want'] ?? ''), ['m','w','d','alle'], true) ? $b['want'] : null;
+    if ($cat === ADULT_CAT && $want === null) fail('Bitte „Ich suche“ wählen.');
+    $byear = (int)($b['byear'] ?? 0);
+    if ($byear < 1920 || $byear > (int)date('Y') - 19) fail('Geburtsjahr nicht zulässig (nur Erwachsene).');
+    $tl = array_values(array_unique(array_filter((array)($b['tags'] ?? []), fn($x) => is_string($x) && in_array($x, TAGS, true))));
+    if (count($tl) > 4) fail('Bitte höchstens 4 Merkmale wählen.');
+    if ($tl) $tags = ','.implode(',', $tl).',';
+    $kind = 'biete';
+  }
+  $city = (string)($b['city'] ?? ''); if (!isset(CITIES[$city])) fail('Bitte eine Stadt wählen.');
+  $text = clean((string)($b['text'] ?? ''), 600);
+  if ($m = bad_text($text, $cat)) fail($m);
+  $nick = clean((string)($b['nick'] ?? ''), 20);
+  if ($nick === '' || !preg_match('/^[\p{L}\p{N} _\-.]{2,20}$/u', $nick)) fail('Bitte einen Spitznamen (2–20 Zeichen, keine Sonderzeichen).');
+  $fin = null;
+  if ($cat === ADULT_CAT) { if (!isset($b['fin'])) fail('Bitte „Finanzielles Interesse“ angeben.'); $fin = !empty($b['fin']) ? 1 : 0; }
+  $mode = (string)($b['reply_mode'] ?? 'site'); if (!in_array($mode, ['site','mail'], true)) $mode = 'site';
+  if ($mode === 'mail' && (int)$u['verified'] !== 1) fail('Für Antworten per E-Mail bitte zuerst die E-Mail bestätigen.', 400, ['need_email'=>true]);
+  $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
+  $today = q('SELECT COUNT(*) FROM ads WHERE user_id=? AND created>? AND status<>?', [$u['id'], time() - 86400, 'del'])->fetchColumn();
+  if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
+  q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
+    [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,'ok',$mode,ip_hash(),$kind,$tags]);
+  out(['ok'=>true,'id'=>lastid()]);
+}
+
+function own_ad(array $u, int $id): array {
+  $r = q('SELECT * FROM ads WHERE id=? AND user_id=?', [$id, $u['id']])->fetch();
+  if (!$r) fail('Anzeige nicht gefunden.', 404);
+  return $r;
+}
+function act_ad_delete(): void {
+  $u = need_user(); $r = own_ad($u, (int)(body()['id'] ?? 0));
+  q("UPDATE ads SET status='del' WHERE id=?", [$r['id']]); out(['ok'=>true]);
+}
+function act_ad_renew(): void {
+  $u = need_user(); $r = own_ad($u, (int)(body()['id'] ?? 0));
+  if ($r['status'] === 'hidden' || $r['status'] === 'del') fail('Diese Anzeige kann nicht verlängert werden.');
+  $lim = limits($u); $days = max(1, min((int)(body()['days'] ?? 1), $lim['maxDays']));
+  q('UPDATE ads SET expires=?, created=? WHERE id=?', [time()+86400*$days, time(), $r['id']]); out(['ok'=>true]);
+}
+
+/* ---------- Chat ---------- */
+function notify(int $uid, int $tid, string $col): void {
+  $u = q('SELECT email, verified FROM users WHERE id=?', [$uid])->fetch();
+  if (!$u || !$u['email'] || (int)$u['verified'] !== 1) return;
+  $th = q("SELECT $col FROM threads WHERE id=?", [$tid])->fetch();
+  if ($th && (int)$th[$col] > time() - 3600) return;
+  q("UPDATE threads SET $col=? WHERE id=?", [time(), $tid]);
+  send_mail($u['email'], 'Neue Nachricht auf '.cfg('site_name'),
+    "Du hast eine neue Nachricht erhalten.\nÖffne die Seite, um sie zu lesen: ".cfg('site_url')."\n\nDeine E-Mail-Adresse bleibt für andere verborgen.");
+}
+/** Text und/oder Foto aus dem Request. Gibt [text, jpegBinaryOderNull] zurueck. */
+function chat_payload(): array {
+  $b = body();
+  $t = clean((string)($b['text'] ?? ''), 800);
+  $img = null;
+  if (!empty($b['photo']) && is_string($b['photo'])) { rate('photo', 20, 3600); $img = photo_process($b['photo']); }
+  if ($t === '' && $img === null) fail('Nachricht ist leer.');
+  return [$t, $img];
+}
+function add_message(array $th, int $uid, string $t, ?string $img): void {
+  $pid = null;
+  if ($img !== null) { q('INSERT INTO photos (thread_id,user_id,data,created) VALUES (?,?,?,?)', [$th['id'], $uid, base64_encode($img), time()]); $pid = lastid(); }
+  q('INSERT INTO messages (thread_id,sender_id,text,created,photo_id) VALUES (?,?,?,?,?)', [$th['id'], $uid, $t, time(), $pid]);
+  $mid = lastid();
+  q('UPDATE threads SET last_msg=? WHERE id=?', [time(), $th['id']]);
+  // eigene Nachricht gilt als gelesen
+  $col = (int)$th['buyer_id'] === $uid ? 'seen_b' : 'seen_s';
+  q("UPDATE threads SET $col=? WHERE id=?", [$mid, $th['id']]);
+}
+
+function act_reply(): void {
+  $u = need_user(); rate('reply', 30, 3600);
+  $id = (int)(body()['ad_id'] ?? 0);
+  $ad = q("SELECT * FROM ads WHERE id=? AND status='ok' AND expires>?", [$id, time()])->fetch();
+  if (!$ad) fail('Anzeige nicht mehr verfügbar.', 404);
+  if ((int)$ad['user_id'] === (int)$u['id']) fail('Das ist deine eigene Anzeige.');
+  if ($ad['cat'] === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
+  [$t, $img] = chat_payload();
+  $th = q('SELECT * FROM threads WHERE ad_id=? AND buyer_id=?', [$id, $u['id']])->fetch();
+  if (!$th) {
+    q('INSERT INTO threads (ad_id,buyer_id,seller_id,created,last_msg) VALUES (?,?,?,?,?)', [$id,$u['id'],$ad['user_id'],time(),time()]);
+    $th = q('SELECT * FROM threads WHERE id=?', [lastid()])->fetch();
+  } else {
+    if ((int)$th['del_s']) fail('Der Kontakt hat den Chat gelöscht.', 409);
+    if ((int)$th['del_b']) q('UPDATE threads SET del_b=0 WHERE id=?', [$th['id']]);
+  }
+  add_message($th, (int)$u['id'], $t, $img);
+  notify((int)$ad['user_id'], (int)$th['id'], 'notified_seller');
+  out(['ok'=>true,'thread'=>(int)$th['id']]);
+}
+function my_thread(array $u, int $tid): array {
+  $th = q('SELECT * FROM threads WHERE id=? AND (buyer_id=? OR seller_id=?)', [$tid, $u['id'], $u['id']])->fetch();
+  if (!$th) fail('Chat nicht gefunden.', 404);
+  return $th;
+}
+function act_send(): void {
+  $u = need_user(); rate('send', 120, 3600);
+  $th = my_thread($u, (int)(body()['thread'] ?? 0));
+  $isB = (int)$th['buyer_id'] === (int)$u['id'];
+  if ($isB ? (int)$th['del_s'] : (int)$th['del_b']) fail('Der Kontakt hat den Chat gelöscht.', 409);
+  if ($isB ? (int)$th['del_b'] : (int)$th['del_s']) q('UPDATE threads SET '.($isB ? 'del_b' : 'del_s').'=0 WHERE id=?', [$th['id']]);
+  [$t, $img] = chat_payload();
+  add_message($th, (int)$u['id'], $t, $img);
+  $other = $isB ? (int)$th['seller_id'] : (int)$th['buyer_id'];
+  notify($other, (int)$th['id'], $isB ? 'notified_seller' : 'notified_buyer');
+  out(['ok'=>true]);
+}
+function act_threads(): void {
+  $u = user(false); if (!$u) out(['ok'=>true,'threads'=>[],'system'=>[],'unread'=>0]);
+  $uid = (int)$u['id'];
+  $rows = q('SELECT t.*, a.nick, a.text AS adtext, a.cat AS adcat, a.status AS adstatus FROM threads t JOIN ads a ON a.id=t.ad_id WHERE (t.buyer_id=? AND t.del_b=0) OR (t.seller_id=? AND t.del_s=0) ORDER BY t.last_msg DESC LIMIT 100', [$uid, $uid])->fetchAll();
+  $res = []; $tot = 0;
+  foreach ($rows as $r) {
+    $isB = (int)$r['buyer_id'] === $uid;
+    $seen = $isB ? (int)$r['seen_b'] : (int)$r['seen_s'];
+    $last = q('SELECT text, sender_id, photo_id FROM messages WHERE thread_id=? ORDER BY id DESC LIMIT 1', [$r['id']])->fetch();
+    $unread = (int)q('SELECT COUNT(*) FROM messages WHERE thread_id=? AND id>? AND sender_id<>?', [$r['id'], $seen, $uid])->fetchColumn();
+    $tot += $unread;
+    $res[] = ['id'=>(int)$r['id'],'ad_id'=>(int)$r['ad_id'],'title'=>mb_substr($r['adtext'], 0, 60),'cat'=>$r['adcat'],'nick'=>$r['nick'],
+      'last'=>$last ? mb_substr($last['text'], 0, 80) : '','photo'=>$last && $last['photo_id'] !== null,'mine_last'=>$last && (int)$last['sender_id'] === $uid,
+      't'=>(int)$r['last_msg'],'role'=>$isB ? 'buyer' : 'seller','unread'=>$unread,'gone'=>(bool)($isB ? (int)$r['del_s'] : (int)$r['del_b'])];
+  }
+  $sys = q('SELECT id, code, ref, created, seen FROM sysmsg WHERE user_id=? ORDER BY id DESC LIMIT 30', [$uid])->fetchAll();
+  $su = 0; foreach ($sys as $s) if (!(int)$s['seen']) $su++;
+  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'ref'=>(int)$s['ref'],'t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
+       'unread'=>$tot + $su,'unread_chat'=>$tot,'unread_sys'=>$su]);
+}
+function act_thread(): void {
+  $u = need_user(); $th = my_thread($u, (int)($_GET['id'] ?? 0));
+  $uid = (int)$u['id']; $isB = (int)$th['buyer_id'] === $uid;
+  $after = (int)($_GET['after'] ?? 0);
+  $ms = q('SELECT id, sender_id, text, created, photo_id FROM messages WHERE thread_id=? AND id>? ORDER BY id LIMIT 500', [$th['id'], $after])->fetchAll();
+  $ad = q('SELECT id, nick, text, cat, kind, status FROM ads WHERE id=?', [$th['ad_id']])->fetch();
+  $out = [];
+  foreach ($ms as $m) {
+    $ph = null; $gone = false;
+    if ($m['photo_id'] !== null) {
+      $ex = q('SELECT 1 FROM photos WHERE id=?', [$m['photo_id']])->fetch();
+      if ($ex) $ph = (int)$m['photo_id']; else $gone = true;
+    }
+    $out[] = ['id'=>(int)$m['id'],'mine'=>(int)$m['sender_id'] === $uid,'text'=>$m['text'],'t'=>(int)$m['created'],'photo'=>$ph,'photo_gone'=>$gone];
+  }
+  if ($ms) {
+    $max = (int)end($ms)['id'];
+    q('UPDATE threads SET '.($isB ? 'seen_b' : 'seen_s').'=? WHERE id=? AND '.($isB ? 'seen_b' : 'seen_s').'<?', [$max, $th['id'], $max]);
+  }
+  out(['ok'=>true,'ad'=>$ad,'role'=>$isB ? 'buyer' : 'seller','gone'=>(bool)($isB ? (int)$th['del_s'] : (int)$th['del_b']),'messages'=>$out]);
+}
+function act_thread_delete(): void {
+  $u = need_user(); $th = my_thread($u, (int)(body()['thread'] ?? 0));
+  $isB = (int)$th['buyer_id'] === (int)$u['id'];
+  q('UPDATE threads SET '.($isB ? 'del_b' : 'del_s').'=1 WHERE id=?', [$th['id']]);
+  $th = q('SELECT * FROM threads WHERE id=?', [$th['id']])->fetch();
+  if ((int)$th['del_b'] && (int)$th['del_s']) {      // beide haben geloescht: wirklich entfernen (Belege einer Meldung bleiben)
+    q('DELETE FROM photos WHERE thread_id=? AND keep=0', [$th['id']]);
+    if (!(int)q('SELECT COUNT(*) FROM photos WHERE thread_id=?', [$th['id']])->fetchColumn()) {
+      q('DELETE FROM messages WHERE thread_id=?', [$th['id']]); q('DELETE FROM threads WHERE id=?', [$th['id']]);
+    }
+  }
+  out(['ok'=>true]);
+}
+function act_sys_seen(): void {
+  $u = need_user(); q('UPDATE sysmsg SET seen=1 WHERE user_id=?', [$u['id']]); out(['ok'=>true]);
+}
+function act_img(): void {
+  $u = user(false); if (!$u) fail('Chat nicht gefunden.', 404);
+  $p = q('SELECT p.data FROM photos p JOIN threads t ON t.id=p.thread_id WHERE p.id=? AND (t.buyer_id=? OR t.seller_id=?)', [(int)($_GET['id'] ?? 0), $u['id'], $u['id']])->fetch();
+  if (!$p) { http_response_code(404); exit; }
+  header('Content-Type: image/jpeg'); header('Cache-Control: private, max-age=86400'); header('X-Content-Type-Options: nosniff');
+  echo base64_decode($p['data']); exit;
+}
+
+/* ---------- Meldungen ---------- */
+function act_report(): void {
+  $u = need_user(); rate('report', 20, 3600);
+  $b = body(); $id = (int)($b['ad_id'] ?? 0);
+  $ad = q('SELECT * FROM ads WHERE id=?', [$id])->fetch(); if (!$ad) fail('Anzeige nicht gefunden.', 404);
+  $reason = (string)($b['reason'] ?? ''); if (!in_array($reason, REASONS, true)) fail('Bitte einen Grund wählen.');
+  $ev = '';
+  if (!empty($b['thread'])) {
+    $th = my_thread($u, (int)$b['thread']);
+    $ids = array_map('intval', (array)($b['messages'] ?? []));
+    if ($ids) {
+      $in = implode(',', array_fill(0, count($ids), '?'));
+      $ms = q("SELECT sender_id, text, photo_id FROM messages WHERE thread_id=? AND id IN ($in) ORDER BY id", array_merge([$th['id']], $ids))->fetchAll();
+      foreach ($ms as $m) {
+        $who = (int)$m['sender_id'] === (int)$u['id'] ? 'Melder: ' : 'Gegenüber: ';
+        if ($m['photo_id'] !== null) { q('UPDATE photos SET keep=1 WHERE id=?', [$m['photo_id']]); $ev .= $who.'[Foto #'.(int)$m['photo_id'].']'."\n"; }
+        if ($m['text'] !== '') $ev .= $who.$m['text']."\n";
+      }
+    }
+  }
+  try { q('INSERT INTO reports (ad_id,reporter_id,reason,evidence,created) VALUES (?,?,?,?,?)', [$id,$u['id'],$reason,mb_substr($ev, 0, 4000),time()]); }
+  catch (Throwable $e) { out(['ok'=>true,'dup'=>true]); }
+  $n = (int)q("SELECT COUNT(DISTINCT reporter_id) FROM reports WHERE ad_id=? AND status='open'", [$id])->fetchColumn();
+  $hidden = false;
+  if ($n >= (int)cfg('report_threshold', 3) && $ad['status'] === 'ok') {
+    q("UPDATE ads SET status='hidden' WHERE id=?", [$id]); $hidden = true;
+    q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$ad['user_id'], 'ad_hidden', $id, time()]);
+  }
+  out(['ok'=>true,'hidden'=>$hidden]);
+}
+
+/* ---------- E-Mail bestätigen ---------- */
+function act_email_start(): void {
+  $u = need_user(); rate('email', 5, 3600);
+  $e = mb_strtolower(trim((string)(body()['email'] ?? '')));
+  if (!filter_var($e, FILTER_VALIDATE_EMAIL) || mb_strlen($e) > 190) fail('Bitte eine gültige E-Mail-Adresse eingeben.');
+  $code = (string)random_int(100000, 999999);
+  q('DELETE FROM codes WHERE user_id=?', [$u['id']]);
+  q('INSERT INTO codes (user_id,email,code_hash,exp) VALUES (?,?,?,?)', [$u['id'],$e,hash('sha256', $code.cfg('salt','x')),time()+900]);
+  send_mail($e, 'Dein Code für '.cfg('site_name'), "Dein Bestätigungscode: $code\nEr gilt 15 Minuten.");
+  $r = ['ok'=>true]; if (cfg('debug', false)) $r['debug_code'] = $code;
+  out($r);
+}
+function act_email_verify(): void {
+  $u = need_user(); rate('everify', 15, 3600);
+  $code = preg_replace('/\D/', '', (string)(body()['code'] ?? ''));
+  $c = q('SELECT * FROM codes WHERE user_id=? AND exp>?', [$u['id'], time()])->fetch();
+  if (!$c || (int)$c['tries'] >= 5) fail('Code abgelaufen. Bitte neu anfordern.');
+  q('UPDATE codes SET tries=tries+1 WHERE id=?', [$c['id']]);
+  if (!hash_equals($c['code_hash'], hash('sha256', $code.cfg('salt','x')))) fail('Falscher Code.');
+  $eh = hash('sha256', $c['email'].cfg('salt','x'));
+  if (q('SELECT 1 FROM users WHERE email_hash=? AND verified=1 AND id<>?', [$eh, $u['id']])->fetch())
+    fail('Diese E-Mail gehört schon zu einem Konto. Bitte unter „Anmelden“ einloggen.');
+  q('UPDATE users SET email=?, email_hash=?, verified=1 WHERE id=?', [$c['email'], $eh, $u['id']]);
+  q('DELETE FROM codes WHERE user_id=?', [$u['id']]);
+  out(['ok'=>true]);
+}
+
+/* ---------- Anmelden mit E-Mail-Code (optional, ohne Passwort) ---------- */
+function act_login_start(): void {
+  rate('login', 6, 3600);
+  $e = mb_strtolower(trim((string)(body()['email'] ?? '')));
+  if (!filter_var($e, FILTER_VALIDATE_EMAIL) || mb_strlen($e) > 190) fail('Bitte eine gültige E-Mail-Adresse eingeben.');
+  $eh = hash('sha256', $e.cfg('salt','x'));
+  $r = ['ok'=>true];
+  $u = q('SELECT id FROM users WHERE email_hash=? AND verified=1', [$eh])->fetch();
+  if ($u) {
+    $code = (string)random_int(100000, 999999);
+    q('DELETE FROM logincodes WHERE email_hash=?', [$eh]);
+    q('INSERT INTO logincodes (email_hash,code_hash,exp) VALUES (?,?,?)', [$eh, hash('sha256', $code.cfg('salt','x')), time()+900]);
+    send_mail($e, 'Dein Anmelde-Code für '.cfg('site_name'), "Dein Code zum Anmelden: $code\nEr gilt 15 Minuten.\nWenn du das nicht warst, ignoriere diese E-Mail.");
+    if (cfg('debug', false)) $r['debug_code'] = $code;
+  }
+  out($r); // gleiche Antwort, egal ob es ein Konto gibt (kein Ausspähen von Adressen)
+}
+function act_login_verify(): void {
+  rate('loginv', 15, 3600);
+  $b = body();
+  $e = mb_strtolower(trim((string)($b['email'] ?? '')));
+  $code = preg_replace('/\D/', '', (string)($b['code'] ?? ''));
+  $eh = hash('sha256', $e.cfg('salt','x'));
+  $c = q('SELECT * FROM logincodes WHERE email_hash=? AND exp>?', [$eh, time()])->fetch();
+  if (!$c || (int)$c['tries'] >= 5) fail('Code abgelaufen. Bitte neu anfordern.');
+  q('UPDATE logincodes SET tries=tries+1 WHERE id=?', [$c['id']]);
+  if (!hash_equals($c['code_hash'], hash('sha256', $code.cfg('salt','x')))) fail('Falscher Code.');
+  $u = q('SELECT * FROM users WHERE email_hash=? AND verified=1', [$eh])->fetch();
+  if (!$u) fail('Code abgelaufen. Bitte neu anfordern.');
+  if (banned($u)) fail('Du bist gesperrt. Wenn du das für einen Fehler hältst, schreibe an die Adresse im Impressum.', 403);
+  $t = bin2hex(random_bytes(32));
+  q('INSERT INTO sessions (user_id, token_hash, created) VALUES (?,?,?)', [$u['id'], hash('sha256', $t), time()]);
+  q('DELETE FROM logincodes WHERE email_hash=?', [$eh]);
+  cookie_set('iid', $t, 400);
+  out(['ok'=>true]);
+}
+function act_logout(): void {
+  $t = $_COOKIE['iid'] ?? '';
+  if (preg_match('/^[a-f0-9]{64}$/', $t)) q('DELETE FROM sessions WHERE token_hash=?', [hash('sha256', $t)]);
+  setcookie('iid', '', ['expires'=>time()-3600, 'path'=>'/', 'httponly'=>true, 'samesite'=>'Lax', 'secure'=>!empty($_SERVER['HTTPS'])]);
+  unset($_COOKIE['iid']);
+  out(['ok'=>true]);
+}

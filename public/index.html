@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anonyme Anzeigen</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d2330;--mute:#6b7280;--line:#e6e2d8;--acc:#0f766e;--acc2:#115e59;--warn:#b45309;--bad:#b91c1c;--ok:#15803d}
+*{box-sizing:border-box}
+html,body{margin:0;background:#dcd8cf;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+#app{max-width:430px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:84px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 14px 6px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logo{font-weight:800;font-size:16px;letter-spacing:-.3px;white-space:nowrap}
+.logo span{color:var(--acc)}
+.row2{display:flex;gap:6px;margin-top:8px;align-items:center}
+select,button,input,textarea{font:inherit}
+.sel{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 8px;font-size:13px;color:var(--ink);max-width:100%}
+.sel.flex{flex:1;min-width:0}
+.locb{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--acc)}
+.locb svg{width:18px;height:18px}
+.search{position:relative;margin-top:8px}
+.search input{width:100%;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 34px 9px 36px;font-size:14px}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mute)}
+.search .x{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mute);font-size:20px;line-height:1;cursor:pointer;padding:4px 8px;display:none}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 0 8px;font-size:13px;color:var(--mute)}
+.filters label{display:flex;align-items:center;gap:4px}
+.sw{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}
+.sw input{accent-color:var(--acc);width:17px;height:17px}
+.notice{margin:10px 14px 0;background:#fff7e6;border:1px solid #f1d9a6;color:#7a4b00;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.35}
+main{padding:10px 14px}
+.count{font-size:13px;color:var(--mute);margin:4px 2px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:10px}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:19px}
+.av.sm{width:38px;height:38px;font-size:16px}
+.meta{flex:1;min-width:0}
+.name{font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sub{font-size:13px;color:var(--mute);margin-top:1px}
+.txt{margin:8px 0 8px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tag{font-size:12px;border-radius:999px;padding:3px 8px;background:#eef2f1;color:#334155}
+.tag.fin{background:#fef3c7;color:#92400e}
+.tag.free{background:#dcfce7;color:#166534}
+.tag.time{background:#f1f5f9;color:#475569}
+.tag.kb{background:#e0f2fe;color:#075985}
+.tag.ks{background:#fce7f3;color:#9d174d}
+.tag.tg{background:#ede9fe;color:#5b21b6}
+.tag.ex{background:#e0e7ff;color:#3730a3}
+.card.exm{border-style:dashed;opacity:.92}
+.card.exm .hint{font-size:13px;color:var(--mute);margin-top:8px}
+.ver{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--ok);font-weight:600}
+.act{display:flex;gap:8px;align-items:center}
+.btn{border:0;border-radius:12px;padding:10px 14px;font-weight:600;cursor:pointer;background:var(--acc);color:#fff}
+.btn:hover{background:var(--acc2)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.big{width:100%;padding:13px;font-size:16px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--mute);font-size:13px;cursor:pointer;text-decoration:underline;margin-left:auto}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px 12px;z-index:6}
+nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);cursor:pointer;min-width:64px;position:relative}
+nav button.on{color:var(--acc);font-weight:700}
+nav .plus{background:var(--acc);color:#fff;width:50px;height:50px;border-radius:50%;font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center;margin-top:-22px;box-shadow:0 4px 10px rgba(15,118,110,.4)}
+nav svg{width:22px;height:22px}
+.bdg{background:var(--bad);color:#fff;border-radius:999px;min-width:18px;height:18px;padding:0 5px;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;line-height:1}
+.bdg.on{display:inline-flex}
+#nbadge{position:absolute;top:-4px;right:8px}
+.ov{position:fixed;inset:0;background:rgba(20,24,34,.55);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.ov.on{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:430px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px 22px}
+.sheet h2{margin:0 0 4px;font-size:20px}
+.sheet p.lead{margin:0 0 14px;color:var(--mute);font-size:14px;line-height:1.4}
+label.f{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+.in{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 12px;font-size:15px}
+textarea.in{min-height:96px;resize:vertical}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;cursor:pointer;font-size:14px}
+.seg button.on{border-color:var(--acc);background:#e6f4f2;color:var(--acc2);font-weight:700}
+.opt{display:block;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:11px 12px;margin-bottom:8px;cursor:pointer}
+.opt.on{border-color:var(--acc);background:#f0faf8}
+.opt b{display:block;font-size:15px}
+.opt span{display:block;font-size:13px;color:var(--mute);margin-top:3px;line-height:1.35}
+.opt .pro{color:var(--ok)} .opt .con{color:var(--warn)}
+.steps{display:flex;gap:5px;margin:0 0 14px}
+.steps i{flex:1;height:4px;border-radius:4px;background:var(--line)}
+.steps i.on{background:var(--acc)}
+.foot{display:flex;gap:8px;margin-top:16px}
+.foot .btn{flex:1}
+.prev{background:#fff;border:1px dashed var(--acc);border-radius:14px;padding:12px;margin-top:6px}
+.warnbox{background:#fff1f0;border:1px solid #f5c2c0;color:#7f1d1d;border-radius:12px;padding:12px;font-size:14px;line-height:1.45;margin:10px 0}
+.page{display:none}.page.on{display:block}
+.empty{text-align:center;color:var(--mute);padding:36px 10px}
+.small{font-size:12.5px;color:var(--mute);line-height:1.45}
+.legal{padding:6px 14px 20px;text-align:center}
+.legal a{color:var(--mute);font-size:12.5px;margin:0 6px}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#1d2330;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;display:none;max-width:90%}
+.my{border-left:4px solid var(--acc)}
+/* Chat-Liste */
+.ctabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;scrollbar-width:none}
+.ctabs::-webkit-scrollbar{display:none}
+.ci{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.ci:last-child{border-bottom:0}
+.ci .meta{min-width:0}
+.ci .l1{display:flex;gap:8px;align-items:baseline}
+.ci .l1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci .dt{font-size:12px;color:var(--mute);white-space:nowrap}
+.ci .l2{display:flex;gap:8px;align-items:center;margin-top:2px}
+.ci .pv{flex:1;min-width:0;font-size:13.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci .pv.gone{font-style:italic}
+.ci .pv.unr{color:var(--ink);font-weight:600}
+.ci .bdg{background:var(--acc)}
+.ci .ttl{font-size:12px;color:var(--mute);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sysav{background:#334155}
+/* Chat-Ansicht (ganzer Bildschirm) */
+.full{position:fixed;inset:0;z-index:30;background:#fff;display:none;flex-direction:column;max-width:430px;margin:0 auto}
+.full.on{display:flex}
+.tb{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 4px;border-bottom:1px solid var(--line);background:#fff;position:relative}
+.ib0{border:0;background:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);flex:none}
+.ib0:hover{background:#f1f5f9}
+.ib0 svg{width:22px;height:22px}
+.tb .meta{flex:1}
+.tb .name{font-size:16px}
+.pin{margin:8px 10px 0;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;color:var(--ink)}
+.pin .pt{display:flex;gap:6px;align-items:center;margin-bottom:3px}
+.pin .pc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.msgs{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:#fbfaf7}
+.msg{max-width:80%;padding:8px 11px;border-radius:14px;font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
+.msg.you{align-self:flex-start;background:#eef0f3;border-bottom-left-radius:4px}
+.msg .tm{display:block;font-size:10.5px;opacity:.6;margin-top:2px;text-align:right}
+.sys{text-align:center;font-size:12px;color:var(--mute);padding:2px 8px}
+.goneb{background:#f1f5f9;color:#475569;text-align:center;font-size:13px;padding:10px;border-top:1px solid var(--line)}
+.ph{position:relative;max-width:230px;border-radius:12px;overflow:hidden;cursor:pointer;line-height:0;background:#e2e8f0;min-width:120px;min-height:90px}
+.ph img{display:block;width:100%;height:auto;max-height:300px;object-fit:cover}
+.ph.bl img{filter:blur(22px);transform:scale(1.15)}
+.ph .lab{position:absolute;inset:0;display:none;align-items:center;justify-content:center;line-height:1.2;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6);text-align:center;padding:6px;background:rgba(0,0,0,.18)}
+.ph.bl .lab{display:flex}
+.msg.pm{padding:4px;background:transparent}
+.msg.pm.me{background:var(--acc)}
+.msg.pm.you{background:#eef0f3}
+.msg.pm .cap{display:block;padding:5px 7px 3px;font-size:14.5px;line-height:1.35}
+.pgone{padding:18px 14px;font-size:13px;color:var(--mute);font-style:italic}
+.pvstrip{display:none;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--line);background:#fff}
+.pvstrip.on{display:flex}
+.pvstrip img{height:54px;width:54px;object-fit:cover;border-radius:8px}
+.pvstrip .small{flex:1}
+.inb{display:flex;gap:4px;align-items:center;padding:8px 8px 10px;border-top:1px solid var(--line);background:#fff}
+.inb .in{flex:1;border-radius:999px;padding:10px 14px;min-width:0}
+.inb .sendb{border:0;background:var(--acc);color:#fff;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.inb .sendb svg{width:19px;height:19px}
+.menu{position:absolute;right:8px;top:50px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.15);z-index:5;display:none;min-width:200px;overflow:hidden}
+.menu.on{display:block}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 14px;font-size:14.5px;cursor:pointer}
+.menu button:hover{background:#f1f5f9}
+.menu button.bad{color:var(--bad)}
+#o-lb{background:rgba(0,0,0,.9);align-items:center}
+#o-lb img{max-width:100%;max-height:92vh;object-fit:contain}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="top">
+      <div class="logo">Anonyme<span>.</span>Anzeigen</div>
+      <select class="sel" id="lang" aria-label="Sprache"><option value="de">Deutsch</option><option value="uk">Українська</option><option value="ru">Русский</option></select>
+    </div>
+    <div class="row2">
+      <button class="locb" id="locb" aria-label="Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+      <select class="sel flex" id="region" aria-label="Region"></select>
+      <select class="sel" id="radius" aria-label="Umkreis"></select>
+    </div>
+    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" autocomplete="off" maxlength="60"><button class="x" id="qx" aria-label="x">×</button></div>
+    <div class="tabs" id="tabs"></div>
+  </header>
+
+  <!-- ANZEIGEN -->
+  <div class="page on" id="p-feed">
+    <div id="notice"></div>
+    <main>
+      <div class="filters" id="filters"></div>
+      <div class="count" id="count"></div>
+      <div id="list"></div>
+    </main>
+  </div>
+
+  <!-- CHAT -->
+  <div class="page" id="p-chat"><main>
+    <div class="ctabs" id="ctabs"></div>
+    <div class="card" id="chatlist" style="padding:2px 12px"></div>
+    <p class="small" id="chatnote"></p>
+  </main></div>
+
+  <!-- PROFIL -->
+  <div class="page" id="p-me"><main>
+    <div class="count" id="mytitle"></div>
+    <div id="mine"></div>
+    <div class="card"><b id="imp"></b><p class="small" style="margin:6px 0 0" id="impt"></p></div>
+    <div class="card"><b id="statl"></b> <span id="status"></span>
+      <div id="verbox"></div>
+    </div>
+  </main></div>
+
+  <div class="legal"><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="regeln.html">Regeln</a><div class="small" id="legalnote" style="margin-top:2px"></div></div>
+
+  <nav>
+    <button id="n-feed" class="on" onclick="go('feed')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span id="nl-feed"></span></button>
+    <button id="n-chat" onclick="go('chat')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="nl-chat"></span><span class="bdg" id="nbadge"></span></button>
+    <button id="n-plus" onclick="openPost()"><div class="plus">+</div></button>
+    <button id="n-me" onclick="go('me')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span id="nl-me"></span></button>
+  </nav>
+</div>
+
+<!-- Chat-Ansicht -->
+<div class="full" id="o-thread">
+  <div class="tb">
+    <button class="ib0" onclick="closeThread()" aria-label="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="av sm" id="th-av"></div>
+    <div class="meta"><div class="name" id="th-name"></div><div class="sub" id="th-sub"></div></div>
+    <button class="ib0" onclick="toggleMenu()" aria-label="menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+    <div class="menu" id="th-menu"></div>
+  </div>
+  <div class="pin" id="th-pin"></div>
+  <div class="msgs" id="cbox"></div>
+  <div class="goneb" id="th-gone" style="display:none"></div>
+  <div class="pvstrip" id="pvstrip"><img id="pvimg" alt=""><span class="small" id="pvtxt"></span><button class="ib0" onclick="clearPhoto()" aria-label="x">×</button></div>
+  <div class="inb" id="th-in">
+    <button class="ib0" onclick="$('fpick').click()" aria-label="attach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg></button>
+    <button class="ib0" onclick="$('fcam').click()" aria-label="camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <input class="in" id="cin" maxlength="800" autocomplete="off" onkeydown="if(event.key==='Enter')sendMsg()">
+    <button class="sendb" onclick="sendMsg()" aria-label="send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5l18-8.5L3 3.5v6.6l11 1.9-11 1.9z"/></svg></button>
+    <input type="file" id="fpick" accept="image/*" hidden>
+    <input type="file" id="fcam" accept="image/*" capture="environment" hidden>
+  </div>
+</div>
+
+<!-- Overlay: Altersabfrage -->
+<div class="ov" id="o-age"><div class="sheet">
+  <h2 id="age-t"></h2>
+  <p class="lead" id="age-l"></p>
+  <label class="f" id="age-y"></label>
+  <select class="in" id="byear"></select>
+  <label class="sw" style="margin-top:12px"><input type="checkbox" id="c18"> <span id="age-c"></span></label>
+  <p class="small" style="margin-top:10px" id="age-n"></p>
+  <div class="foot"><button class="btn ghost" id="age-cancel" onclick="ageCancel()"></button><button class="btn" id="age-ok" onclick="ageOk()"></button></div>
+</div></div>
+
+<!-- Overlay: Anzeige aufgeben -->
+<div class="ov" id="o-post"><div class="sheet" id="postsheet"></div></div>
+
+<!-- Overlay: Melden -->
+<div class="ov" id="o-rep"><div class="sheet">
+  <h2 id="rep-t"></h2>
+  <p class="lead" id="rep-l"></p>
+  <div id="repopts"></div>
+  <label class="sw" style="margin:10px 0"><input type="checkbox" id="repev" checked> <span id="rep-ev"></span></label>
+  <div class="foot"><button class="btn ghost" id="rep-cancel" onclick="closeO('o-rep')"></button><button class="btn" id="rep-btn" onclick="sendRep()"></button></div>
+</div></div>
+
+<!-- Overlay: Wechsel zu Telegram -->
+<div class="ov" id="o-ext" style="z-index:40"><div class="sheet">
+  <h2 id="x-t"></h2>
+  <div class="warnbox" id="x-b"></div>
+  <div class="foot"><button class="btn" id="x-stay" onclick="closeO('o-ext')"></button><button class="btn ghost" id="x-leave" onclick="closeO('o-ext');toast(t('x_left'))"></button></div>
+</div></div>
+
+<!-- Foto gross -->
+<div class="ov" id="o-lb" style="z-index:50" onclick="closeO('o-lb')"><img id="lbimg" alt=""></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var T={
+de:{
+feed:'Anzeigen',chat:'Chat',me:'Profil',post_aria:'Anzeige aufgeben',search:'Suchen, z. B. Umzug',
+loc_title:'Meinen Standort verwenden',loc_done:'Nächste Stadt: {0}. Dein Standort bleibt auf deinem Gerät.',loc_fail:'Standort nicht verfügbar. Bitte wähle eine Stadt.',
+auto:'Auto',allde:'ganz DE',
+c_all:'Alle',c_Waren:'Waren',c_Dienste:'Dienste',c_walk:'Spaziergang & Treffen',c_adult:'Kennenlernen 18+',
+k_all:'Alle',k_biete:'Biete',k_suche:'Suche',
+fin_only:'Nur ohne finanzielles Interesse',f_from:'Von',f_seeks:'Sucht',f_tag:'Merkmal',f_any:'Egal',
+hint_exp:'Anzeigen laufen nach der gewählten Zeit von selbst ab.',
+safe_b:'Sicherheit:',safe:' Triff dich zuerst an einem öffentlichen Ort, sag jemandem Bescheid und überweise nie Geld im Voraus.',
+cnt:'Anzeigen: {0} · {1} · {2}',r_km:'Umkreis {0} km',r_all:'ganz Deutschland',r_auto:'automatisch erweitert',loading:'Lade …',
+ex_nick:'Team',ex_label:'Beispiel vom Team',ex_hint:'Das ist nur ein Beispiel, so geht eine gute Anzeige. Antworten ist hier nicht möglich.',ex_Waren:'So sieht eine Anzeige aus: Fahrradlampe, funktioniert, 5 €. Abholung in Horn.',ex_Dienste:'So sieht eine Anzeige aus: Hilfe beim Umzug am Samstag, 15 € pro Stunde.',ex_walk:'So sieht eine Anzeige aus: Spaziergang morgen um 17 Uhr am Fluss, danach gern ein Kaffee.',ex_adult:'So sieht eine Anzeige aus: Nette Gesellschaft für einen Kaffee gesucht. Erst nur Chat, ohne Geld.',
+empty:'Hier ist gerade nichts.<br>Gib die erste Anzeige auf oder suche anders.',
+exp_over:'abgelaufen',exp_min:'noch {0} Min.',exp_h:'noch {0} Std.',exp_d1:'noch 1 Tag',exp_dn:'noch {0} Tage',
+checking:'Wird geprüft',fin_y:'Finanzielles Interesse',fin_n:'Ohne finanzielles Interesse',verified:'Verifiziert',
+reply:'Antworten',report:'Melden',renew:'Verlängern',del:'Löschen',here:'bei dir',km:'{0} km',seeks:'sucht {0}',
+g_m:'Mann',g_w:'Frau',g_d:'Divers',s_m:'Mann',s_w:'Frau',s_d:'Divers',s_alle:'egal',
+age_t:'Nur für Erwachsene',age_l:'Dieser Bereich ist ab 18 Jahren. Du gibst nur dein Geburtsjahr an, mehr brauchen wir nicht.',age_y:'Geburtsjahr',age_pick:'Jahr wählen',
+age_c:'Ich bestätige, dass ich mindestens 18 Jahre alt bin.',age_n:'Das ist eine Selbstauskunft. Konten von Minderjährigen werden bei Meldung sofort gesperrt.',
+cancel:'Abbrechen',next:'Weiter',back:'Zurück',age_need:'Bitte Geburtsjahr wählen und bestätigen',
+my_ads:'Meine Anzeigen',none_ads:'Du hast noch keine Anzeige aufgegeben.',imp:'Wichtig',
+imp_t:'Ohne E-Mail erkennt dich die Seite nur an diesem Browser. Leerst du ihn, sind deine Anzeigen und Chats nicht mehr erreichbar. Mit bestätigter E-Mail bekommst du außerdem Benachrichtigungen.',
+status:'Status:',anon:'Anonym',verified_s:'Verifiziert ({0})',ver_ok:'Anmeldung auf jedem Gerät möglich. Bis 30 Tage Laufzeit, bis zu 5 Anzeigen pro Tag, Benachrichtigung per E-Mail.',
+login_hint:'Schon ein Konto? Mit deiner E-Mail anmelden, ohne Passwort.',login_btn:'Code zum Anmelden senden',login_sent:'Wenn zu dieser Adresse ein Konto besteht, haben wir einen Code geschickt. Schau auch im Spam-Ordner nach.',login_go:'Anmelden',login_ok:'Angemeldet. Deine Anzeigen und Chats sind wieder da.',logout:'Abmelden',logout_ok:'Abgemeldet.',e_email_taken:'Diese E-Mail gehört schon zu einem Konto. Bitte unter „Anmelden“ einloggen.',ver_why:'Optional: Wenn deine Anzeigen und Chats nicht verloren gehen sollen (z. B. bei neuem Handy), bestätige deine E-Mail. Dann kannst du dich auf jedem Gerät wieder anmelden. Dazu: längere Laufzeit, mehr Anzeigen pro Tag und das Zeichen „Verifiziert“. Deine Adresse sieht niemand.',
+email_ph:'deine@email.de',send_code:'Code senden',code_sent:'Wir haben dir einen Code geschickt. Schau auch im Spam-Ordner nach.',code_ph:'6-stelliger Code',confirm:'Bestätigen',email_ok:'E-Mail bestätigt.',
+renewed:'Verlängert um {0} Tage',deleted:'Anzeige gelöscht',del_q:'Anzeige wirklich löschen?',
+p_what:'Was möchtest du aufgeben?',p_lead:'Kein Konto nötig. Du zeigst nur, was du selbst angibst.',p_kind:'Ich möchte',p_biete:'Etwas anbieten',p_suche:'Etwas suchen',p_cat:'Kategorie',
+p_iam:'Ich bin',p_seek:'Ich suche',p_nick:'Dein Spitzname',p_year:'Geburtsjahr',p_year_note:'Auf der Anzeige erscheint nur dein Alter, kein genaues Datum.',
+p_tags:'Worum geht es? (bis zu 4)',p_fin:'Finanzielles Interesse',p_fin_n:'Ohne finanzielles Interesse',p_fin_y:'Mit finanziellem Interesse',
+p_fin_note:'So wissen alle vorher, worum es geht. Wer nach dem Treffen Geld verlangt, obwohl „ohne“ gewählt war, wird gemeldet und gesperrt.',
+p_text_t:'Dein Text',p_text_l:'Schreibe kurz und klar. Keine Telefonnummern, keine Links, keine Adressen mit @ im Text.',p_text:'Text',p_region:'Region',
+p_reply_t:'Wie möchtest du Antworten bekommen?',p_reply_l:'Du entscheidest. Niemand sieht deine Daten, alle Antworten laufen über die Seite.',
+p_site_t:'Nur hier auf der Seite',p_site_pro:'+ Völlig anonym, keine Daten nötig.',p_site_con:'− Nur in diesem Browser. Wenn du ihn leerst, sind Anzeige und Antworten weg. Wir können dich nicht benachrichtigen.',p_site_lim:'Anzeige läuft höchstens 3 Tage, 1 Anzeige pro Tag.',
+p_mail_t:'Per E-Mail',p_mail_pro:'+ Du bekommst eine Nachricht bei jeder Antwort. Deine Adresse sieht niemand.',p_mail_con:'− Du bestätigst einmal einen Code.',p_mail_lim:'Bis 30 Tage, bis zu 5 Anzeigen pro Tag, „Verifiziert“.',
+p_mail_ok:'E-Mail bestätigt: {0}',p_dur:'Wie lange soll die Anzeige laufen?',d_today:'Heute',d_we:'Dieses Wochenende',d_3:'3 Tage',d_7:'7 Tage',d_30:'30 Tage',
+p_prev_t:'So sieht deine Anzeige aus',p_prev_l:'Prüfe alles. Erst nach deinem Klick wird sie öffentlich.',
+p_consent:'Ich willige ein, dass diese Angaben (Spitzname, Geschlecht, Alter, Region, Text) öffentlich sichtbar sind.',p_pub:'Jetzt veröffentlichen',
+p_done_site:'Veröffentlicht. Antworten findest du unter Chat.',p_done_mail:'Veröffentlicht. Antworten kommen auch per E-Mail.',
+v_nick:'Spitzname: 2–20 Zeichen, nur Buchstaben und Zahlen',v_year:'Bitte Geburtsjahr wählen',v_iam:'Bitte „Ich bin“ wählen',v_seek:'Bitte „Ich suche“ wählen',
+v_fin:'Bitte Angabe zum finanziellen Interesse wählen',v_mail:'Bitte zuerst die E-Mail bestätigen',
+t_paare:'Paare',t_massage:'Massage',t_ichsahdich:'Ich sah dich',t_fetisch:'Fetisch',t_freundschaft:'Freundschaft plus',t_einmalig:'Einmaliges Treffen',t_beziehung:'Feste Beziehung',t_nurchat:'Nur Chat',t_spaziergang:'Spaziergang',t_ausgehen:'Gemeinsam ausgehen',
+ct_all:'Alle',ct_buyer:'Meine Antworten',ct_seller:'Meine Anzeigen',ct_sys:'System',
+chat_empty:'Noch keine Unterhaltungen.<br>Antworte auf eine Anzeige oder warte auf Antworten.',chat_note:'Alle Antworten laufen über diese Seite. Deine E-Mail-Adresse oder Telefonnummer sieht niemand.',
+you:'Du: ',photo_l:'Foto',gone:'Der Kontakt hat den Chat gelöscht',thr_sys:'Alle Nachrichten laufen über die Seite. Deine Kontaktdaten bleiben verborgen.',
+msg_ph:'Nachricht schreiben',send:'Senden',show_photo:'Foto anzeigen',photo_gone:'Foto gelöscht',m_report:'Melden',m_delete:'Chat löschen',m_tg:'Zu Telegram wechseln',
+del_confirm:'Chat für dich löschen? Der Kontakt sieht dann, dass du ihn gelöscht hast.',chat_deleted:'Chat gelöscht',gone_banner:'Der Kontakt hat den Chat gelöscht. Du kannst nichts mehr schreiben.',
+warn_contacts:'Achtung: Wenn du Kontaktdaten tauschst, verlässt du die Seite. Wir können dann bei Problemen nichts nachweisen.',tip:'Tipp: Bleib im Chat hier. Nur so können wir bei einer Beschwerde helfen.',
+photo_rule:'Keine Nacktbilder und keine pornografischen Fotos. Solche Fotos werden gelöscht und das Konto wird gesperrt. Foto trotzdem senden?',photo_sending:'Foto wird verkleinert …',photo_fail:'Foto konnte nicht geladen werden',
+s_welcome:'Willkommen bei {0}! Alle Nachrichten laufen über die Seite. Überweise nie Geld im Voraus und triff dich zuerst an einem öffentlichen Ort.',s_hidden:'Deine Anzeige wurde nach mehreren Meldungen versteckt und wird geprüft.',no_sys:'Keine Systemnachrichten.',
+r_t:'Anzeige melden',r_l:'Wir bekommen nur die Nachrichten, die du hier mitschickst. Wir lesen sonst keine privaten Chats.',r_ev:'Meine Unterhaltung mit dieser Person als Beleg mitsenden (mit Fotos)',r_btn:'Melden',
+r_thx_h:'Danke. Die Anzeige wird jetzt geprüft.',r_thx:'Danke. Nach 3 Meldungen von verschiedenen Personen wird die Anzeige versteckt und geprüft.',
+r0:'Nach dem Treffen oder vorab wurde Geld verlangt',r1:'Betrug oder Fake-Anzeige',r2:'Minderjährige Person',r3:'Fremde oder gestohlene Fotos / Daten',r4:'Beleidigung, Drohung, Belästigung',r5:'Sonstiges',
+x_t:'Du verlässt diese Seite',x_b:'<b>Bitte beachten:</b><br>Außerhalb von {0} können wir nichts nachvollziehen. Wenn dort etwas schiefgeht, kannst du dich bei uns nicht beschweren und wir können nichts beweisen.<br><br>Triff dich nie mit Fremden, ohne jemandem Bescheid zu sagen. Überweise nie Geld im Voraus.',
+x_stay:'Hier bleiben',x_leave:'Trotzdem wechseln',x_left:'Du hast die Seite verlassen. Pass auf dich auf.',
+net:'Keine Verbindung. Bitte später erneut versuchen.',
+e_banned:'Du bist gesperrt. Wenn du das für einen Fehler hältst, schreibe an die Adresse im Impressum.',e_rate:'Zu viele Versuche. Bitte warte etwas.',e_age:'Du musst mindestens 18 Jahre alt sein.',
+e_short:'Der Text ist zu kurz (mindestens 15 Zeichen).',e_links:'Links sind in Anzeigen nicht erlaubt.',e_at:'Bitte keine Adressen oder Nutzernamen mit @ in der Anzeige. Nutze den Chat hier.',e_phone:'Bitte keine Telefonnummern in der Anzeige. Nutze den Chat hier.',
+e_arm:'Armbrust: Bitte schreibe „nur ab 18“ in den Text.',e_med:'Medizingeräte: Bitte angeben, ob das Gerät defekt (nur Ersatzteile) oder geprüft ist.',e_ban:'Das ist hier nicht erlaubt (Drogen, Schusswaffen, Fälschungen, Diebesgut).',e_word:'Dieses Wort ist hier nicht erlaubt.',
+e_nick:'Bitte einen Spitznamen (2–20 Zeichen, keine Sonderzeichen).',e_fin:'Bitte „Finanzielles Interesse“ angeben.',e_mailfirst:'Für Antworten per E-Mail bitte zuerst die E-Mail bestätigen.',
+e_limit:'Du hast dein Tageslimit erreicht. Mit bestätigter E-Mail sind mehr Anzeigen möglich.',e_ad_nf:'Anzeige nicht gefunden.',e_norenew:'Diese Anzeige kann nicht verlängert werden.',e_empty:'Nachricht ist leer.',
+e_ad_gone:'Anzeige nicht mehr verfügbar.',e_own:'Das ist deine eigene Anzeige.',e_chat_nf:'Chat nicht gefunden.',e_reason:'Bitte einen Grund wählen.',e_email:'Bitte eine gültige E-Mail-Adresse eingeben.',
+e_code_exp:'Code abgelaufen. Bitte neu anfordern.',e_code_bad:'Falscher Code.',e_server:'Serverfehler',e_deleted:'Der Kontakt hat den Chat gelöscht.',e_photo:'Foto konnte nicht verarbeitet werden.',e_photo_big:'Foto ist zu groß.',
+e_photo_na:'Fotos sind auf diesem Server nicht verfügbar.',e_tags:'Bitte höchstens 4 Merkmale wählen.',e_iam:'Bitte „Ich bin“ wählen.',e_seek:'Bitte „Ich suche“ wählen.',e_year:'Geburtsjahr nicht zulässig (nur Erwachsene).',
+e_city:'Bitte eine Stadt wählen.',e_cat:'Kategorie fehlt.',e_consent:'Bitte bestätige die Veröffentlichung.',e_needadult:'Altersbestätigung nötig',legal_note:'(nur auf Deutsch)'
+},
+uk:{
+feed:'Оголошення',chat:'Чат',me:'Профіль',post_aria:'Подати оголошення',search:'Пошук, напр. переїзд',
+loc_title:'Використати моє місцезнаходження',loc_done:'Найближче місто: {0}. Твоя локація залишається на твоєму пристрої.',loc_fail:'Місцезнаходження недоступне. Обери місто.',
+auto:'Авто',allde:'уся Німеччина',
+c_all:'Усі',c_Waren:'Товари',c_Dienste:'Послуги',c_walk:'Прогулянки й зустрічі',c_adult:'Знайомства 18+',
+k_all:'Усі',k_biete:'Пропоную',k_suche:'Шукаю',
+fin_only:'Лише без фінансового інтересу',f_from:'Від',f_seeks:'Шукає',f_tag:'Ознака',f_any:'Неважливо',
+hint_exp:'Оголошення зникають самі після обраного терміну.',
+safe_b:'Безпека:',safe:' Спершу зустрічайся в публічному місці, повідом комусь і ніколи не переказуй гроші наперед.',
+cnt:'Оголошень: {0} · {1} · {2}',r_km:'у радіусі {0} км',r_all:'уся Німеччина',r_auto:'автоматично розширено',loading:'Завантаження …',
+ex_nick:'Команда',ex_label:'Приклад від команди',ex_hint:'Це лише приклад того, як складати хороше оголошення. Відповісти тут не можна.',ex_Waren:'Так виглядає оголошення: велосипедний ліхтар, працює, 5 €. Самовивіз у Горні.',ex_Dienste:'Так виглядає оголошення: допомога з переїздом у суботу, 15 € за годину.',ex_walk:'Так виглядає оголошення: прогулянка завтра о 17:00 біля річки, потім кава.',ex_adult:'Так виглядає оголошення: шукаю приємну компанію на каву. Спочатку лише спілкування, без грошей.',
+empty:'Тут поки нічого немає.<br>Подай перше оголошення або шукай інакше.',
+exp_over:'завершилось',exp_min:'ще {0} хв',exp_h:'ще {0} год',exp_d1:'ще 1 дн.',exp_dn:'ще {0} дн.',
+checking:'Перевіряється',fin_y:'Фінансовий інтерес',fin_n:'Без фінансового інтересу',verified:'Верифіковано',
+reply:'Відповісти',report:'Поскаржитись',renew:'Продовжити',del:'Видалити',here:'поруч',km:'{0} км',seeks:'шукає: {0}',
+g_m:'Чоловік',g_w:'Жінка',g_d:'Інше',s_m:'чоловіка',s_w:'жінку',s_d:'інше',s_alle:'неважливо',
+age_t:'Лише для дорослих',age_l:'Цей розділ — з 18 років. Ти вказуєш лише рік народження, більше нічого не потрібно.',age_y:'Рік народження',age_pick:'Обери рік',
+age_c:'Підтверджую, що мені щонайменше 18 років.',age_n:'Це самостійна заява. Облікові записи неповнолітніх блокуються одразу після скарги.',
+cancel:'Скасувати',next:'Далі',back:'Назад',age_need:'Обери рік народження й підтверди',
+my_ads:'Мої оголошення',none_ads:'Ти ще не подав(ла) жодного оголошення.',imp:'Важливо',
+imp_t:'Без e-mail сайт впізнає тебе лише в цьому браузері. Якщо його очистити, оголошення й чати стануть недоступні. З підтвердженим e-mail ти ще й отримуєш сповіщення.',
+status:'Статус:',anon:'Анонімно',verified_s:'Верифіковано ({0})',ver_ok:'Можна увійти з будь-якого пристрою. До 30 днів, до 5 оголошень на день, сповіщення на e-mail.',
+login_hint:'Уже є акаунт? Увійди за e-mail, без пароля.',login_btn:'Надіслати код для входу',login_sent:'Якщо для цієї адреси є акаунт, ми надіслали код. Перевір і папку «Спам».',login_go:'Увійти',login_ok:'Вхід виконано. Твої оголошення й чати на місці.',logout:'Вийти',logout_ok:'Ти вийшов.',e_email_taken:'Цей e-mail уже привʼязано до акаунта. Увійди через «Увійти».',ver_why:'Необов’язково. Якщо не хочеш втратити оголошення й чати (наприклад, після зміни телефона), підтверди e-mail: тоді зможеш увійти на будь-якому пристрої. Також: довший термін, більше оголошень на день, позначка «Верифіковано». Твою адресу ніхто не бачить.',
+email_ph:'твоя@пошта.de',send_code:'Надіслати код',code_sent:'Ми надіслали тобі код. Перевір і папку «Спам».',code_ph:'6-значний код',confirm:'Підтвердити',email_ok:'E-mail підтверджено.',
+renewed:'Продовжено на {0} дн.',deleted:'Оголошення видалено',del_q:'Справді видалити оголошення?',
+p_what:'Що хочеш подати?',p_lead:'Обліковий запис не потрібен. Ти показуєш лише те, що вкажеш сам(а).',p_kind:'Я хочу',p_biete:'Щось запропонувати',p_suche:'Щось знайти',p_cat:'Категорія',
+p_iam:'Я',p_seek:'Я шукаю',p_nick:'Твій нік',p_year:'Рік народження',p_year_note:'В оголошенні буде лише твій вік, без точної дати.',
+p_tags:'Про що йдеться? (до 4)',p_fin:'Фінансовий інтерес',p_fin_n:'Без фінансового інтересу',p_fin_y:'З фінансовим інтересом',
+p_fin_note:'Так усі наперед знають, про що йдеться. Хто просить гроші після зустрічі, хоча обрано «без», на того скаржаться й блокують.',
+p_text_t:'Твій текст',p_text_l:'Пиши коротко й чітко. Без номерів телефону, посилань і адрес із @ у тексті.',p_text:'Текст',p_region:'Регіон',
+p_reply_t:'Як ти хочеш отримувати відповіді?',p_reply_l:'Вирішуєш ти. Твоїх даних ніхто не бачить, усі відповіді йдуть через сайт.',
+p_site_t:'Лише тут, на сайті',p_site_pro:'+ Цілком анонімно, жодних даних не потрібно.',p_site_con:'− Лише в цьому браузері. Якщо очистити його, оголошення й відповіді зникнуть. Сповістити тебе ми не зможемо.',p_site_lim:'Оголошення діє щонайбільше 3 дні, 1 оголошення на день.',
+p_mail_t:'Через e-mail',p_mail_pro:'+ Ти отримуєш повідомлення про кожну відповідь. Твоєї адреси ніхто не бачить.',p_mail_con:'− Один раз потрібно підтвердити код.',p_mail_lim:'До 30 днів, до 5 оголошень на день, «Верифіковано».',
+p_mail_ok:'E-mail підтверджено: {0}',p_dur:'Як довго має діяти оголошення?',d_today:'Сьогодні',d_we:'Ці вихідні',d_3:'3 дні',d_7:'7 днів',d_30:'30 днів',
+p_prev_t:'Ось як виглядає твоє оголошення',p_prev_l:'Перевір усе. Публічним воно стане лише після твого кліку.',
+p_consent:'Я погоджуюсь, що ці дані (нік, стать, вік, регіон, текст) будуть публічно видимі.',p_pub:'Опублікувати',
+p_done_site:'Опубліковано. Відповіді знайдеш у розділі «Чат».',p_done_mail:'Опубліковано. Відповіді надходитимуть і на e-mail.',
+v_nick:'Нік: 2–20 символів, лише літери й цифри',v_year:'Обери рік народження',v_iam:'Обери «Я»',v_seek:'Обери «Я шукаю»',
+v_fin:'Обери, чи є фінансовий інтерес',v_mail:'Спершу підтверди e-mail',
+t_paare:'Пари',t_massage:'Масаж',t_ichsahdich:'Я бачив(ла) тебе',t_fetisch:'Фетиш',t_freundschaft:'Дружба плюс',t_einmalig:'Одноразова зустріч',t_beziehung:'Серйозні стосунки',t_nurchat:'Лише спілкування',t_spaziergang:'Прогулянка',t_ausgehen:'Піти кудись разом',
+ct_all:'Усі',ct_buyer:'Мої відповіді',ct_seller:'Мої оголошення',ct_sys:'Система',
+chat_empty:'Розмов поки немає.<br>Відповідай на оголошення або чекай на відповіді.',chat_note:'Усі відповіді йдуть через цей сайт. Твого e-mail чи номера телефону ніхто не бачить.',
+you:'Ти: ',photo_l:'Фото',gone:'Контакт видалив чат',thr_sys:'Усі повідомлення йдуть через сайт. Твої контактні дані залишаються прихованими.',
+msg_ph:'Напиши повідомлення',send:'Надіслати',show_photo:'Показати фото',photo_gone:'Фото видалено',m_report:'Поскаржитись',m_delete:'Видалити чат',m_tg:'Перейти в Telegram',
+del_confirm:'Видалити чат для себе? Контакт побачить, що ти його видалив(ла).',chat_deleted:'Чат видалено',gone_banner:'Контакт видалив чат. Писати більше не можна.',
+warn_contacts:'Увага: якщо обмінюєшся контактами, ти залишаєш сайт. Тоді ми не зможемо нічого довести у разі проблем.',tip:'Порада: залишайся в чаті тут. Лише так ми можемо допомогти зі скаргою.',
+photo_rule:'Жодних оголених та порнографічних фото. Такі фото видаляються, а акаунт блокується. Все одно надіслати фото?',photo_sending:'Фото зменшується …',photo_fail:'Не вдалося завантажити фото',
+s_welcome:'Ласкаво просимо на {0}! Усі повідомлення йдуть через сайт. Ніколи не переказуй гроші наперед і спершу зустрічайся в публічному місці.',s_hidden:'Твоє оголошення приховано після кількох скарг, воно перевіряється.',no_sys:'Системних повідомлень немає.',
+r_t:'Поскаржитись на оголошення',r_l:'Ми отримуємо лише повідомлення, які ти надішлеш тут. Інші приватні чати ми не читаємо.',r_ev:'Додати мою розмову з цією особою як доказ (разом із фото)',r_btn:'Поскаржитись',
+r_thx_h:'Дякуємо. Оголошення тепер перевіряється.',r_thx:'Дякуємо. Після 3 скарг від різних людей оголошення буде приховано й перевірено.',
+r0:'Просили гроші до або після зустрічі',r1:'Шахрайство або фейкове оголошення',r2:'Неповнолітня особа',r3:'Чужі або вкрадені фото / дані',r4:'Образи, погрози, переслідування',r5:'Інше',
+x_t:'Ти залишаєш цей сайт',x_b:'<b>Зверни увагу:</b><br>Поза сайтом {0} ми нічого не можемо відстежити. Якщо щось піде не так, поскаржитись нам ти не зможеш, а ми не зможемо нічого довести.<br><br>Ніколи не зустрічайся з незнайомцями, не сказавши комусь. Ніколи не переказуй гроші наперед.',
+x_stay:'Залишитись тут',x_leave:'Все одно перейти',x_left:'Ти залишив(ла) сайт. Бережи себе.',
+net:'Немає зʼєднання. Спробуй пізніше.',
+e_banned:'Тебе заблоковано. Якщо вважаєш, що це помилка, напиши на адресу з Impressum.',e_rate:'Забагато спроб. Зачекай трохи.',e_age:'Тобі має бути щонайменше 18 років.',
+e_short:'Текст занадто короткий (щонайменше 15 символів).',e_links:'Посилання в оголошеннях заборонені.',e_at:'Без адрес чи імен із @ в оголошенні. Користуйся чатом тут.',e_phone:'Без номерів телефону в оголошенні. Користуйся чатом тут.',
+e_arm:'Арбалет: напиши в тексті «лише з 18».',e_med:'Медичні пристрої: вкажи, чи пристрій несправний (лише на запчастини) чи перевірений.',e_ban:'Це тут заборонено (наркотики, вогнепальна зброя, підробки, крадене).',e_word:'Це слово тут заборонене.',
+e_nick:'Вкажи нік (2–20 символів, без спецсимволів).',e_fin:'Вкажи «Фінансовий інтерес».',e_mailfirst:'Щоб отримувати відповіді на e-mail, спершу підтверди e-mail.',
+e_limit:'Ти досяг(ла) денного ліміту. З підтвердженим e-mail можна більше оголошень.',e_ad_nf:'Оголошення не знайдено.',e_norenew:'Це оголошення не можна продовжити.',e_empty:'Повідомлення порожнє.',
+e_ad_gone:'Оголошення вже недоступне.',e_own:'Це твоє власне оголошення.',e_chat_nf:'Чат не знайдено.',e_reason:'Обери причину.',e_email:'Введи дійсну e-mail адресу.',
+e_code_exp:'Код недійсний. Запроси новий.',e_code_bad:'Неправильний код.',e_server:'Помилка сервера',e_deleted:'Контакт видалив чат.',e_photo:'Не вдалося обробити фото.',e_photo_big:'Фото завелике.',
+e_photo_na:'Фото на цьому сервері недоступні.',e_tags:'Обери щонайбільше 4 ознаки.',e_iam:'Обери «Я».',e_seek:'Обери «Я шукаю».',e_year:'Рік народження не підходить (лише дорослі).',
+e_city:'Обери місто.',e_cat:'Не вказано категорію.',e_consent:'Підтверди публікацію.',e_needadult:'Потрібне підтвердження віку',legal_note:'(лише німецькою)'
+},
+ru:{
+feed:'Объявления',chat:'Чат',me:'Профиль',post_aria:'Подать объявление',search:'Поиск, напр. переезд',
+loc_title:'Использовать моё местоположение',loc_done:'Ближайший город: {0}. Твоя геопозиция остаётся на твоём устройстве.',loc_fail:'Местоположение недоступно. Выбери город.',
+auto:'Авто',allde:'вся Германия',
+c_all:'Все',c_Waren:'Товары',c_Dienste:'Услуги',c_walk:'Прогулки и встречи',c_adult:'Знакомства 18+',
+k_all:'Все',k_biete:'Предлагаю',k_suche:'Ищу',
+fin_only:'Только без финансового интереса',f_from:'От',f_seeks:'Ищет',f_tag:'Признак',f_any:'Неважно',
+hint_exp:'Объявления сами исчезают через выбранное время.',
+safe_b:'Безопасность:',safe:' Сначала встречайся в людном месте, скажи кому-нибудь и никогда не переводи деньги заранее.',
+cnt:'Объявлений: {0} · {1} · {2}',r_km:'в радиусе {0} км',r_all:'вся Германия',r_auto:'автоматически расширено',loading:'Загрузка …',
+ex_nick:'Команда',ex_label:'Пример от команды',ex_hint:'Это только пример того, как составить хорошее объявление. Ответить здесь нельзя.',ex_Waren:'Так выглядит объявление: велосипедный фонарь, работает, 5 €. Самовывоз в Горне.',ex_Dienste:'Так выглядит объявление: помощь с переездом в субботу, 15 € в час.',ex_walk:'Так выглядит объявление: прогулка завтра в 17:00 у реки, потом кофе.',ex_adult:'Так выглядит объявление: ищу приятную компанию на кофе. Сначала только переписка, без денег.',
+empty:'Здесь пока ничего нет.<br>Подай первое объявление или поищи иначе.',
+exp_over:'истекло',exp_min:'ещё {0} мин',exp_h:'ещё {0} ч',exp_d1:'ещё 1 дн.',exp_dn:'ещё {0} дн.',
+checking:'На проверке',fin_y:'Финансовый интерес',fin_n:'Без финансового интереса',verified:'Верифицирован',
+reply:'Ответить',report:'Пожаловаться',renew:'Продлить',del:'Удалить',here:'рядом',km:'{0} км',seeks:'ищет: {0}',
+g_m:'Мужчина',g_w:'Женщина',g_d:'Другое',s_m:'мужчину',s_w:'женщину',s_d:'другое',s_alle:'неважно',
+age_t:'Только для взрослых',age_l:'Этот раздел с 18 лет. Ты указываешь только год рождения, больше ничего не нужно.',age_y:'Год рождения',age_pick:'Выбери год',
+age_c:'Подтверждаю, что мне не меньше 18 лет.',age_n:'Это самостоятельное заявление. Аккаунты несовершеннолетних блокируются сразу после жалобы.',
+cancel:'Отмена',next:'Дальше',back:'Назад',age_need:'Выбери год рождения и подтверди',
+my_ads:'Мои объявления',none_ads:'Ты ещё не подавал(а) объявлений.',imp:'Важно',
+imp_t:'Без e-mail сайт узнаёт тебя только в этом браузере. Если очистить его, объявления и чаты станут недоступны. С подтверждённым e-mail ты ещё и получаешь уведомления.',
+status:'Статус:',anon:'Анонимно',verified_s:'Верифицирован ({0})',ver_ok:'Можно войти с любого устройства. До 30 дней, до 5 объявлений в день, уведомления на e-mail.',
+login_hint:'Уже есть аккаунт? Войди по e-mail, без пароля.',login_btn:'Отправить код для входа',login_sent:'Если для этого адреса есть аккаунт, мы отправили код. Загляни и в папку «Спам».',login_go:'Войти',login_ok:'Вход выполнен. Твои объявления и чаты на месте.',logout:'Выйти',logout_ok:'Ты вышел.',e_email_taken:'Этот e-mail уже привязан к аккаунту. Войди через «Войти».',ver_why:'Необязательно. Если не хочешь потерять объявления и чаты (например, при смене телефона), подтверди e-mail: тогда сможешь войти на любом устройстве. Ещё: дольше срок, больше объявлений в день, значок «Верифицирован». Твой адрес никто не видит.',
+email_ph:'твой@адрес.de',send_code:'Отправить код',code_sent:'Мы отправили тебе код. Загляни и в папку «Спам».',code_ph:'6-значный код',confirm:'Подтвердить',email_ok:'E-mail подтверждён.',
+renewed:'Продлено на {0} дн.',deleted:'Объявление удалено',del_q:'Точно удалить объявление?',
+p_what:'Что хочешь подать?',p_lead:'Аккаунт не нужен. Ты показываешь только то, что сам(а) укажешь.',p_kind:'Я хочу',p_biete:'Что-то предложить',p_suche:'Что-то найти',p_cat:'Категория',
+p_iam:'Я',p_seek:'Я ищу',p_nick:'Твой ник',p_year:'Год рождения',p_year_note:'В объявлении будет только твой возраст, без точной даты.',
+p_tags:'О чём речь? (до 4)',p_fin:'Финансовый интерес',p_fin_n:'Без финансового интереса',p_fin_y:'С финансовым интересом',
+p_fin_note:'Так все заранее знают, о чём речь. Кто просит деньги после встречи, хотя выбрано «без», на того жалуются и блокируют.',
+p_text_t:'Твой текст',p_text_l:'Пиши коротко и ясно. Без номеров телефона, ссылок и адресов с @ в тексте.',p_text:'Текст',p_region:'Регион',
+p_reply_t:'Как ты хочешь получать ответы?',p_reply_l:'Решаешь ты. Твоих данных никто не видит, все ответы идут через сайт.',
+p_site_t:'Только здесь, на сайте',p_site_pro:'+ Полностью анонимно, никаких данных не нужно.',p_site_con:'− Только в этом браузере. Если очистить его, объявление и ответы пропадут. Уведомить тебя мы не сможем.',p_site_lim:'Объявление действует максимум 3 дня, 1 объявление в день.',
+p_mail_t:'По e-mail',p_mail_pro:'+ Ты получаешь сообщение о каждом ответе. Твой адрес никто не видит.',p_mail_con:'− Один раз нужно подтвердить код.',p_mail_lim:'До 30 дней, до 5 объявлений в день, «Верифицирован».',
+p_mail_ok:'E-mail подтверждён: {0}',p_dur:'Как долго должно идти объявление?',d_today:'Сегодня',d_we:'В эти выходные',d_3:'3 дня',d_7:'7 дней',d_30:'30 дней',
+p_prev_t:'Так выглядит твоё объявление',p_prev_l:'Проверь всё. Публичным оно станет только после твоего клика.',
+p_consent:'Я согласен(на), что эти данные (ник, пол, возраст, регион, текст) будут публично видны.',p_pub:'Опубликовать',
+p_done_site:'Опубликовано. Ответы найдёшь в разделе «Чат».',p_done_mail:'Опубликовано. Ответы будут приходить и на e-mail.',
+v_nick:'Ник: 2–20 символов, только буквы и цифры',v_year:'Выбери год рождения',v_iam:'Выбери «Я»',v_seek:'Выбери «Я ищу»',
+v_fin:'Выбери, есть ли финансовый интерес',v_mail:'Сначала подтверди e-mail',
+t_paare:'Пары',t_massage:'Массаж',t_ichsahdich:'Я видел(а) тебя',t_fetisch:'Фетиш',t_freundschaft:'Дружба плюс',t_einmalig:'Разовая встреча',t_beziehung:'Серьёзные отношения',t_nurchat:'Только переписка',t_spaziergang:'Прогулка',t_ausgehen:'Вместе куда-то сходить',
+ct_all:'Все',ct_buyer:'Мои ответы',ct_seller:'Мои объявления',ct_sys:'Система',
+chat_empty:'Разговоров пока нет.<br>Отвечай на объявление или жди ответов.',chat_note:'Все ответы идут через этот сайт. Твой e-mail или номер телефона никто не видит.',
+you:'Ты: ',photo_l:'Фото',gone:'Собеседник удалил чат',thr_sys:'Все сообщения идут через сайт. Твои контактные данные остаются скрытыми.',
+msg_ph:'Напиши сообщение',send:'Отправить',show_photo:'Показать фото',photo_gone:'Фото удалено',m_report:'Пожаловаться',m_delete:'Удалить чат',m_tg:'Перейти в Telegram',
+del_confirm:'Удалить чат для себя? Собеседник увидит, что ты его удалил(а).',chat_deleted:'Чат удалён',gone_banner:'Собеседник удалил чат. Писать больше нельзя.',
+warn_contacts:'Внимание: если обмениваешься контактами, ты покидаешь сайт. Тогда мы ничего не сможем доказать при проблемах.',tip:'Совет: оставайся в чате здесь. Только так мы можем помочь с жалобой.',
+photo_rule:'Никаких обнажённых и порнографических фото. Такие фото удаляются, а аккаунт блокируется. Всё равно отправить фото?',photo_sending:'Фото уменьшается …',photo_fail:'Не удалось загрузить фото',
+s_welcome:'Добро пожаловать на {0}! Все сообщения идут через сайт. Никогда не переводи деньги заранее и сначала встречайся в людном месте.',s_hidden:'Твоё объявление скрыто после нескольких жалоб и проверяется.',no_sys:'Системных сообщений нет.',
+r_t:'Пожаловаться на объявление',r_l:'Мы получаем только те сообщения, которые ты отправишь здесь. Другие личные чаты мы не читаем.',r_ev:'Приложить мою переписку с этим человеком как доказательство (с фото)',r_btn:'Пожаловаться',
+r_thx_h:'Спасибо. Объявление теперь проверяется.',r_thx:'Спасибо. После 3 жалоб от разных людей объявление будет скрыто и проверено.',
+r0:'Просили деньги до или после встречи',r1:'Мошенничество или фейковое объявление',r2:'Несовершеннолетний человек',r3:'Чужие или украденные фото / данные',r4:'Оскорбления, угрозы, преследование',r5:'Другое',
+x_t:'Ты покидаешь этот сайт',x_b:'<b>Обрати внимание:</b><br>За пределами {0} мы ничего не можем отследить. Если что-то пойдёт не так, пожаловаться нам ты не сможешь, а мы не сможем ничего доказать.<br><br>Никогда не встречайся с незнакомцами, не сказав кому-нибудь. Никогда не переводи деньги заранее.',
+x_stay:'Остаться здесь',x_leave:'Всё равно перейти',x_left:'Ты покинул(а) сайт. Береги себя.',
+net:'Нет соединения. Попробуй позже.',
+e_banned:'Ты заблокирован(а). Если считаешь, что это ошибка, напиши на адрес из Impressum.',e_rate:'Слишком много попыток. Подожди немного.',e_age:'Тебе должно быть не меньше 18 лет.',
+e_short:'Текст слишком короткий (минимум 15 символов).',e_links:'Ссылки в объявлениях запрещены.',e_at:'Без адресов и имён с @ в объявлении. Пользуйся чатом здесь.',e_phone:'Без номеров телефона в объявлении. Пользуйся чатом здесь.',
+e_arm:'Арбалет: напиши в тексте «только с 18».',e_med:'Медицинские приборы: укажи, неисправен ли прибор (только на запчасти) или проверен.',e_ban:'Это здесь запрещено (наркотики, огнестрельное оружие, подделки, краденое).',e_word:'Это слово здесь запрещено.',
+e_nick:'Укажи ник (2–20 символов, без спецсимволов).',e_fin:'Укажи «Финансовый интерес».',e_mailfirst:'Чтобы получать ответы на e-mail, сначала подтверди e-mail.',
+e_limit:'Ты достиг(ла) дневного лимита. С подтверждённым e-mail можно больше объявлений.',e_ad_nf:'Объявление не найдено.',e_norenew:'Это объявление нельзя продлить.',e_empty:'Сообщение пустое.',
+e_ad_gone:'Объявление уже недоступно.',e_own:'Это твоё собственное объявление.',e_chat_nf:'Чат не найден.',e_reason:'Выбери причину.',e_email:'Введи действующий e-mail.',
+e_code_exp:'Код недействителен. Запроси новый.',e_code_bad:'Неверный код.',e_server:'Ошибка сервера',e_deleted:'Собеседник удалил чат.',e_photo:'Не удалось обработать фото.',e_photo_big:'Фото слишком большое.',
+e_photo_na:'Фото на этом сервере недоступны.',e_tags:'Выбери не больше 4 признаков.',e_iam:'Выбери «Я».',e_seek:'Выбери «Я ищу».',e_year:'Год рождения не подходит (только взрослые).',
+e_city:'Выбери город.',e_cat:'Не указана категория.',e_consent:'Подтверди публикацию.',e_needadult:'Нужно подтверждение возраста',legal_note:'(только на немецком)'
+}};
+var SRV=[['Du bist gesperrt','e_banned'],['Zu viele Versuche','e_rate'],['Du musst mindestens 18','e_age'],['Der Text ist zu kurz','e_short'],['Links sind','e_links'],['Bitte keine Adressen','e_at'],['Bitte keine Telefonnummern','e_phone'],['Armbrust','e_arm'],['Medizinger','e_med'],['Das ist hier nicht erlaubt','e_ban'],['Das Wort','e_word'],['Bitte einen Spitznamen','e_nick'],['Bitte „Finanzielles','e_fin'],['Für Antworten per E-Mail','e_mailfirst'],['Du hast dein Tageslimit','e_limit'],['Anzeige nicht gefunden','e_ad_nf'],['Diese Anzeige kann nicht','e_norenew'],['Nachricht ist leer','e_empty'],['Anzeige nicht mehr verfügbar','e_ad_gone'],['Das ist deine eigene','e_own'],['Chat nicht gefunden','e_chat_nf'],['Bitte einen Grund','e_reason'],['Bitte eine gültige E-Mail','e_email'],['Code abgelaufen','e_code_exp'],['Falscher Code','e_code_bad'],['Diese E-Mail gehört','e_email_taken'],['Serverfehler','e_server'],['Der Kontakt hat den Chat','e_deleted'],['Foto konnte nicht','e_photo'],['Foto ist zu groß','e_photo_big'],['Fotos sind auf','e_photo_na'],['Bitte höchstens 4','e_tags'],['Bitte „Ich bin“','e_iam'],['Bitte „Ich suche“','e_seek'],['Geburtsjahr nicht','e_year'],['Bitte eine Stadt','e_city'],['Kategorie fehlt','e_cat'],['Bitte bestätige die Veröffentlichung','e_consent'],['Altersbestätigung','e_needadult']];
+
+var SITE='Anonyme Anzeigen';
+var L='de';
+function t(k){var s=(T[L]&&T[L][k]!=null)?T[L][k]:(T.de[k]!=null?T.de[k]:k);for(var i=1;i<arguments.length;i++)s=s.split('{'+(i-1)+'}').join(arguments[i]);return s}
+function srvErr(m){m=String(m||'');for(var i=0;i<SRV.length;i++){if(m.indexOf(SRV[i][0])===0)return t(SRV[i][1])}return m}
+var COLORS=['#0f766e','#b45309','#6d28d9','#be123c','#1d4ed8','#4d7c0f','#0e7490','#a21caf'];
+var ADULT='Kennenlernen 18+',WALK='Spaziergang & Treffen';
+var CATS=['Waren','Dienste',WALK,ADULT];
+var CATKEY={'Waren':'c_Waren','Dienste':'c_Dienste','Spaziergang & Treffen':'c_walk','Kennenlernen 18+':'c_adult'};
+var TAGK=['fetisch','paare','massage','freundschaft','einmalig','beziehung','nurchat','spaziergang','ausgehen','ichsahdich'];
+var CITIES=[];
+var tab='',kind='',noFin=false,fTag='',fAg='',fAw='',adult=false,qtxt='';
+var ME={status:'anon',ads:[],limits:{maxDays:3,perDay:1}},draft={},step=1,ADS=[],pollT=null,repAd=null,badgeT=null;
+var TH=null,curPhoto=null,REV={},CT='all',THR=[],SYS=[];
+
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(window._t);window._t=setTimeout(function(){e.style.display='none'},3400)}
+function closeO(i){$(i).classList.remove('on')}
+function openO(i){$(i).classList.add('on')}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function api(a,data,qs){
+  var url='api/index.php?a='+a+(qs?'&'+qs:'');
+  var opt=data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'same-origin'}:{credentials:'same-origin'};
+  return fetch(url,opt).then(function(r){return r.json().catch(function(){return {ok:false,error:'Serverfehler'}})}).catch(function(){return {ok:false,error:'__net'}}).then(function(r){if(r&&r.ok===false)r.error=r.error==='__net'?t('net'):srvErr(r.error);return r});
+}
+function loc(){return L==='uk'?'uk-UA':(L==='ru'?'ru-RU':'de-DE')}
+function leftLabel(exp){
+  var s=exp-Math.floor(Date.now()/1000);if(s<=0)return t('exp_over');
+  if(s<3600)return t('exp_min',Math.max(1,Math.round(s/60)));
+  if(s<86400)return t('exp_h',Math.round(s/3600));
+  var d=Math.round(s/86400);return d===1?t('exp_d1'):t('exp_dn',d);
+}
+function fmtDate(ts){
+  var d=new Date(ts*1000),n=new Date();
+  if(d.toDateString()===n.toDateString())return d.toLocaleTimeString(loc(),{hour:'2-digit',minute:'2-digit'});
+  if(d.getFullYear()===n.getFullYear())return d.toLocaleDateString(loc(),{day:'2-digit',month:'2-digit'});
+  return d.toLocaleDateString(loc(),{month:'short',year:'numeric'});
+}
+function fmtTime(ts){return new Date(ts*1000).toLocaleTimeString(loc(),{hour:'2-digit',minute:'2-digit'})}
+function gl(g){return g?t('g_'+g):''}
+
+/* ---------- Sprache ---------- */
+function detectLang(){
+  var s=store('lang');if(s&&T[s])return s;
+  var n=(navigator.languages&&navigator.languages[0])||navigator.language||'de';n=String(n).toLowerCase();
+  if(n.indexOf('uk')===0)return 'uk';
+  if(n.indexOf('ru')===0)return 'ru';
+  return 'de';
+}
+function setLang(l,keep){
+  L=l;document.documentElement.lang=l;$('lang').value=l;if(!keep)store('lang',l);
+  $('q').placeholder=t('search');
+  $('locb').title=t('loc_title');
+  $('nl-feed').textContent=t('feed');$('nl-chat').textContent=t('chat');$('nl-me').textContent=t('me');$('n-plus').setAttribute('aria-label',t('post_aria'));
+  $('mytitle').textContent=t('my_ads');$('imp').textContent=t('imp');$('impt').textContent=t('imp_t');$('statl').textContent=t('status');
+  $('chatnote').textContent=t('chat_note');$('legalnote').textContent=L==='de'?'':t('legal_note');
+  $('age-t').textContent=t('age_t');$('age-l').textContent=t('age_l');$('age-y').textContent=t('age_y');$('age-c').textContent=t('age_c');$('age-n').textContent=t('age_n');
+  $('age-cancel').textContent=t('cancel');$('age-ok').textContent=t('next');
+  $('rep-t').textContent=t('r_t');$('rep-l').textContent=t('r_l');$('rep-ev').textContent=t('r_ev');$('rep-cancel').textContent=t('cancel');$('rep-btn').textContent=t('r_btn');
+  $('x-t').textContent=t('x_t');$('x-b').innerHTML=t('x_b',esc(SITE));$('x-stay').textContent=t('x_stay');$('x-leave').textContent=t('x_leave');
+  $('cin').placeholder=t('msg_ph');
+  renderRadius();fillYears();renderRegion();renderTabs();renderMine();
+  if($('p-chat').classList.contains('on'))renderChatList();
+  if($('o-post').classList.contains('on'))renderPost();
+  if(TH&&$('o-thread').classList.contains('on'))renderThreadHead();
+  if(ADS.length||$('list').innerHTML)loadList();
+}
+
+/* ---------- Kopf, Tabs ---------- */
+function renderRadius(){
+  var cur=$('radius').value||store('radius')||'auto',o=[['auto',t('auto')],['10','10 km'],['30','30 km'],['50','50 km'],['100','100 km'],['300','300 km'],['1000',t('allde')]];
+  $('radius').innerHTML=o.map(function(x){return '<option value="'+x[0]+'">'+esc(x[1])+'</option>'}).join('');$('radius').value=cur;
+}
+function renderRegion(){
+  var cur=$('region').value||store('city')||'Berlin';
+  $('region').innerHTML=CITIES.map(function(c){return '<option>'+esc(c.n)+'</option>'}).join('');
+  if(CITIES.some(function(c){return c.n===cur}))$('region').value=cur;
+}
+function renderTabs(){
+  var all=[['',t('c_all')]].concat(CATS.map(function(c){return [c,t(CATKEY[c])]}));
+  $('tabs').innerHTML=all.map(function(c,i){return '<div class="tab'+(c[0]===tab?' on':'')+'" data-i="'+i+'">'+esc(c[1])+'</div>'}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'),function(e){e.onclick=function(){setTab(all[+e.getAttribute('data-i')][0])}});
+  var f='';
+  if(tab===ADULT){
+    var gs=function(id,val,seek){var o='<option value="">'+esc(t('f_any'))+'</option>';['m','w','d'].forEach(function(g){o+='<option value="'+g+'"'+(val===g?' selected':'')+'>'+esc(seek?t('g_'+g):t('g_'+g))+'</option>'});return '<select class="sel" id="'+id+'">'+o+'</select>'};
+    f='<label>'+esc(t('f_from'))+' '+gs('f-ag',fAg)+'</label><label>'+esc(t('f_seeks'))+' '+gs('f-aw',fAw)+'</label>';
+    f+='<label>'+esc(t('f_tag'))+' <select class="sel" id="f-tag"><option value="">'+esc(t('f_any'))+'</option>'+TAGK.map(function(k){return '<option value="'+k+'"'+(fTag===k?' selected':'')+'>'+esc(t('t_'+k))+'</option>'}).join('')+'</select></label>';
+    f+='<label class="sw"><input type="checkbox" id="f-fin" '+(noFin?'checked':'')+'> '+esc(t('fin_only'))+'</label>';
+  }else{
+    f='<div class="seg" style="gap:6px">'+[['',t('k_all')],['biete',t('k_biete')],['suche',t('k_suche')]].map(function(k){return '<button class="'+(kind===k[0]?'on':'')+'" style="padding:5px 11px;border-radius:999px;font-size:13px" data-k="'+k[0]+'">'+esc(k[1])+'</button>'}).join('')+'</div>';
+  }
+  $('filters').innerHTML=f;
+  if(tab===ADULT){
+    $('f-ag').onchange=function(){fAg=this.value;loadList()};$('f-aw').onchange=function(){fAw=this.value;loadList()};
+    $('f-tag').onchange=function(){fTag=this.value;loadList()};$('f-fin').onchange=function(){noFin=this.checked;loadList()};
+  }else Array.prototype.forEach.call(document.querySelectorAll('#filters [data-k]'),function(b){b.onclick=function(){kind=b.getAttribute('data-k');renderTabs();loadList()}});
+  $('notice').innerHTML=(tab===WALK||tab===ADULT)?'<div class="notice"><b>'+esc(t('safe_b'))+'</b>'+esc(t('safe'))+'</div>':'';
+}
+function setTab(c){
+  if(c===ADULT&&!adult){tab=c;renderTabs();fillYears();openO('o-age');return}
+  tab=c;renderTabs();loadList();
+}
+function fillYears(){
+  var y=new Date().getFullYear(),h='<option value="">'+esc(t('age_pick'))+'</option>';
+  for(var i=y-19;i>=y-90;i--)h+='<option>'+i+'</option>';
+  $('byear').innerHTML=h;
+}
+function ageOk(){
+  var y=$('byear').value;
+  if(!y||!$('c18').checked){toast(t('age_need'));return}
+  api('adult',{year:+y,confirm:true}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    adult=true;closeO('o-age');renderTabs();loadList();
+    if($('o-post').classList.contains('on')&&step===1)renderPost();
+  });
+}
+function ageCancel(){closeO('o-age');if(tab===ADULT){tab='';renderTabs();loadList()}}
+
+/* ---------- Standort (bleibt auf dem Geraet) ---------- */
+function nearest(lat,lng){
+  var best=null,bd=1e9;
+  CITIES.forEach(function(c){var dx=(c.lat-lat)*111,dy=(c.lng-lng)*111*Math.cos(lat*Math.PI/180),d=dx*dx+dy*dy;if(d<bd){bd=d;best=c}});
+  return best;
+}
+function useLocation(){
+  if(!navigator.geolocation){toast(t('loc_fail'));return}
+  navigator.geolocation.getCurrentPosition(function(p){
+    var c=nearest(p.coords.latitude,p.coords.longitude);
+    if(!c){toast(t('loc_fail'));return}
+    $('region').value=c.n;toast(t('loc_done',c.n));loadList();
+  },function(){toast(t('loc_fail'))},{timeout:10000,maximumAge:600000});
+}
+
+/* ---------- Liste ---------- */
+function tagChips(a){return (a.tags||[]).map(function(k){return '<span class="tag tg">'+esc(t('t_'+k))+'</span>'}).join('')}
+function card(a,isMine){
+  var col=COLORS[a.id%COLORS.length],person=!!a.g;
+  var sub=[];
+  if(person){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
+  sub.push(a.city);sub.push(a.km?t('km',a.km):t('here'));
+  var tags='<span class="tag time">'+esc(leftLabel(a.expires))+'</span><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>';
+  if(!person)tags+='<span class="tag '+(a.kind==='suche'?'ks':'kb')+'">'+esc(a.kind==='suche'?t('k_suche'):t('k_biete'))+'</span>';
+  tags+=tagChips(a);
+  if(a.status==='hidden')tags+='<span class="tag fin">'+esc(t('checking'))+'</span>';
+  if(a.fin===true)tags+='<span class="tag fin">'+esc(t('fin_y'))+'</span>';
+  if(a.fin===false)tags+='<span class="tag free">'+esc(t('fin_n'))+'</span>';
+  var acts=isMine?
+    '<button class="btn ghost" onclick="renewAd('+a.id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="delAd('+a.id+')">'+esc(t('del'))+'</button>':
+    '<button class="btn" onclick="openChat('+a.id+')">'+esc(t('reply'))+'</button><button class="link" onclick="openRep('+a.id+')">'+esc(t('report'))+'</button>';
+  return '<div class="card'+(isMine?' my':'')+'"><div class="row"><div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div><div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div></div></div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div><div class="act">'+acts+'</div></div>';
+}
+
+/* ---------- Beispiel-Anzeigen (nur wenn leer, ohne Filter) ---------- */
+var EXKEY={'Waren':'ex_Waren','Dienste':'ex_Dienste','Spaziergang & Treffen':'ex_walk','Kennenlernen 18+':'ex_adult'};
+var EXTAGS={'Kennenlernen 18+':['nurchat','ausgehen'],'Spaziergang & Treffen':['spaziergang']};
+function exampleCards(){
+  if(qtxt)return '';
+  if(tab===ADULT){if(noFin||fTag||fAg||fAw)return ''}else if(kind)return '';
+  var cats=tab?[tab]:CATS.filter(function(c){return c!==ADULT||adult});
+  return cats.map(function(c){
+    var tg=(EXTAGS[c]||[]).map(function(k){return '<span class="tag tg">'+esc(t('t_'+k))+'</span>'}).join('');
+    var fin=c===ADULT?'<span class="tag free">'+esc(t('fin_n'))+'</span>':'';
+    return '<div class="card exm"><div class="row"><div class="av" style="background:#4f46e5">T</div><div class="meta"><div class="name">'+esc(t('ex_nick'))+'</div><div class="sub">'+esc(t('ex_label'))+'</div></div></div><div class="txt">'+esc(t(EXKEY[c])).replace(/\n/g,'<br>')+'</div><div class="tags"><span class="tag ex">'+esc(t('ex_label'))+'</span><span class="tag">'+esc(t(CATKEY[c]))+'</span>'+tg+fin+'</div><div class="hint">'+esc(t('ex_hint'))+'</div></div>';
+  }).join('');
+}
+var listSeq=0;
+function loadList(){
+  var city=$('region').value||'Berlin',rad=$('radius').value;
+  store('city',city);store('radius',rad);
+  $('count').textContent=t('loading');
+  var qs='city='+encodeURIComponent(city)+'&radius='+encodeURIComponent(rad);
+  if(tab)qs+='&cat='+encodeURIComponent(tab);
+  if(tab===ADULT){if(noFin)qs+='&nofin=1';if(fTag)qs+='&tag='+fTag;if(fAg)qs+='&ag='+fAg;if(fAw)qs+='&aw='+fAw}
+  else if(kind)qs+='&kind='+kind;
+  if(qtxt)qs+='&q='+encodeURIComponent(qtxt);
+  var my=++listSeq;
+  api('list',null,qs).then(function(r){
+    if(my!==listSeq)return;
+    if(r.need_adult||(r.error&&r.error===t('e_needadult'))){adult=false;fillYears();openO('o-age');$('count').textContent='';return}
+    if(!r.ok){$('count').textContent='';$('list').innerHTML='<div class="empty">'+esc(r.error)+'</div>';return}
+    adult=!!r.adult;ADS=r.ads;
+    var rt=r.radius>=1000?t('r_all'):t('r_km',r.radius);
+    $('count').textContent=t('cnt',ADS.length,city,rt)+(r.widened?' ('+t('r_auto')+')':'');
+    $('list').innerHTML=ADS.length?ADS.map(function(a){return card(a,a.mine)}).join('')+(tab?exampleCards():''):exampleCards()+'<div class="empty">'+t('empty')+'</div>';
+  });
+}
+function go(p){
+  ['feed','chat','me'].forEach(function(x){$('p-'+x).classList.toggle('on',x===p);$('n-'+x).classList.toggle('on',x===p)});
+  if(p==='feed')loadList();if(p==='chat')loadChatList();if(p==='me')loadMe();
+  window.scrollTo(0,0);
+}
+
+/* ---------- Profil ---------- */
+function setBadge(n){var b=$('nbadge');b.textContent=n>99?'99+':n;b.classList.toggle('on',n>0)}
+function pollBadge(){api('me').then(function(r){if(r.ok){ME=r;adult=!!r.adult;setBadge(r.unread||0)}})}
+function loadMe(cb){
+  api('me').then(function(r){
+    if(r.ok){ME=r;adult=!!r.adult;setBadge(r.unread||0)}
+    renderMine();if(cb)cb();
+  });
+}
+function renderMine(){
+  $('mine').innerHTML=ME.ads.length?ME.ads.map(function(a){return card(a,true)}).join(''):'<div class="card empty">'+esc(t('none_ads'))+'</div>';
+  $('status').textContent=ME.status==='verified'?t('verified_s',ME.email||''):t('anon');
+  $('verbox').innerHTML=ME.status==='verified'
+    ?'<p class="small" style="margin:8px 0 0">'+esc(t('ver_ok'))+'</p><button class="btn ghost" style="margin-top:10px;width:100%" onclick="doLogout()">'+esc(t('logout'))+'</button>'
+    :'<p class="small" style="margin:6px 0 10px">'+esc(t('ver_why'))+'</p>'+emailForm()+loginBox();
+}
+function emailForm(){
+  return '<div id="emf"><input class="in" id="em" type="email" placeholder="'+esc(t('email_ph'))+'"><button class="btn ghost" style="margin-top:8px;width:100%" onclick="emailStart()">'+esc(t('send_code'))+'</button></div>';
+}
+var LOGIN_EMAIL='';
+function loginBox(){
+  return '<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e3ddd0"><p class="small" style="margin:0 0 8px">'+esc(t('login_hint'))+'</p><div id="lgf"><input class="in" id="lge" type="email" placeholder="'+esc(t('email_ph'))+'"><button class="btn ghost" style="margin-top:8px;width:100%" onclick="loginStart()">'+esc(t('login_btn'))+'</button></div></div>';
+}
+function loginStart(){
+  var e=$('lge').value.trim();
+  api('login_start',{email:e}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    LOGIN_EMAIL=e;
+    $('lgf').innerHTML='<p class="small">'+esc(t('login_sent'))+(r.debug_code?' (Test: '+r.debug_code+')':'')+'</p><input class="in" id="lgc" inputmode="numeric" placeholder="'+esc(t('code_ph'))+'"><button class="btn" style="margin-top:8px;width:100%" onclick="loginVerify()">'+esc(t('login_go'))+'</button>';
+  });
+}
+function loginVerify(){
+  api('login_verify',{email:LOGIN_EMAIL,code:$('lgc').value}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    toast(t('login_ok'));loadMe();
+  });
+}
+function doLogout(){api('logout',{}).then(function(){toast(t('logout_ok'));loadMe()})}
+function emailStart(){
+  var e=$('em').value.trim();
+  api('email_start',{email:e}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    $('emf').innerHTML='<p class="small">'+esc(t('code_sent'))+(r.debug_code?' (Test: '+r.debug_code+')':'')+'</p><input class="in" id="ec" inputmode="numeric" placeholder="'+esc(t('code_ph'))+'"><button class="btn" style="margin-top:8px;width:100%" onclick="emailVerify()">'+esc(t('confirm'))+'</button>';
+  });
+}
+function emailVerify(){
+  api('email_verify',{code:$('ec').value}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    toast(t('email_ok'));loadMe(function(){if(step===3&&$('o-post').classList.contains('on'))renderPost()});
+  });
+}
+function renewAd(id){var d=ME.limits.maxDays;api('ad_renew',{id:id,days:d}).then(function(r){toast(r.ok?t('renewed',d):r.error);loadMe()})}
+function delAd(id){if(!confirm(t('del_q')))return;api('ad_delete',{id:id}).then(function(r){toast(r.ok?t('deleted'):r.error);loadMe()})}
+
+/* ---------- Anzeige aufgeben ---------- */
+function randNick(){var w=['Fuchs','Eule','Wolke','Kiesel','Birke','Nebel','Anker','Funke','Linde','Möwe'];return w[Math.floor(Math.random()*w.length)]+Math.floor(10+Math.random()*89)}
+function isPeople(c){return c===ADULT||c===WALK}
+function openPost(){
+  api('me').then(function(r){
+    if(r.ok){ME=r;adult=!!r.adult}
+    draft={cat:(tab&&tab!==ADULT)?tab:'Waren',kind:'biete',g:'',want:'',year:'',text:'',city:$('region').value,days:1,reply:'site',nick:randNick(),tags:[]};
+    if(tab===ADULT)draft.cat=ADULT;
+    step=1;renderPost();openO('o-post');
+  });
+}
+function steps(n){var s='<div class="steps">';for(var i=1;i<=4;i++)s+='<i class="'+(i<=n?'on':'')+'"></i>';return s+'</div>'}
+function seg(key,opts){return '<div class="seg">'+opts.map(function(o){return '<button class="'+(draft[key]===o[0]?'on':'')+'" onclick="draft.'+key+'=\''+o[0]+'\';renderPost()">'+esc(o[1])+'</button>'}).join('')+'</div>'}
+function segCat(){return '<div class="seg">'+CATS.map(function(c,i){return '<button class="'+(draft.cat===c?'on':'')+'" onclick="draft.cat=CATS['+i+'];renderPost()">'+esc(t(CATKEY[c]))+'</button>'}).join('')+'</div>'}
+function yearOpts(){var y=new Date().getFullYear(),h='<option value="">'+esc(t('age_pick'))+'</option>';for(var i=y-19;i>=y-90;i--)h+='<option'+(String(i)===String(draft.year)?' selected':'')+'>'+i+'</option>';return h}
+function segFin(){var v=draft.fin;return '<div class="seg"><button class="'+(v===false?'on':'')+'" onclick="draft.fin=false;renderPost()">'+esc(t('p_fin_n'))+'</button><button class="'+(v===true?'on':'')+'" onclick="draft.fin=true;renderPost()">'+esc(t('p_fin_y'))+'</button></div><p class="small" style="margin-top:6px">'+esc(t('p_fin_note'))+'</p>'}
+function segTags(){return '<div class="seg">'+TAGK.map(function(k){var on=draft.tags.indexOf(k)>=0;return '<button class="'+(on?'on':'')+'" onclick="toggleTag(\''+k+'\')">'+esc(t('t_'+k))+'</button>'}).join('')+'</div>'}
+function toggleTag(k){var i=draft.tags.indexOf(k);if(i>=0)draft.tags.splice(i,1);else if(draft.tags.length<4)draft.tags.push(k);renderPost()}
+function maxDays(){return draft.reply==='site'?3:ME.limits.maxDays}
+function renderPost(){
+  var h=steps(step),s=$('postsheet');
+  if(step===1){
+    h+='<h2>'+esc(t('p_what'))+'</h2><p class="lead">'+esc(t('p_lead'))+'</p>';
+    h+='<label class="f">'+esc(t('p_cat'))+'</label>'+segCat();
+    if(!isPeople(draft.cat))h+='<label class="f">'+esc(t('p_kind'))+'</label>'+seg('kind',[['biete',t('p_biete')],['suche',t('p_suche')]]);
+    if(isPeople(draft.cat)){
+      h+='<label class="f">'+esc(t('p_iam'))+'</label>'+seg('g',[['m',t('g_m')],['w',t('g_w')],['d',t('g_d')]]);
+      h+='<label class="f">'+esc(t('p_seek'))+'</label>'+seg('want',[['w',t('g_w')],['m',t('g_m')],['d',t('g_d')],['alle',t('f_any')]]);
+    }
+    h+='<label class="f">'+esc(t('p_nick'))+'</label><input class="in" maxlength="20" value="'+esc(draft.nick)+'" oninput="draft.nick=this.value">';
+    if(isPeople(draft.cat)){
+      h+='<label class="f">'+esc(t('p_year'))+'</label><select class="in" onchange="draft.year=this.value">'+yearOpts()+'</select>';
+      h+='<p class="small" style="margin-top:6px">'+esc(t('p_year_note'))+'</p>';
+      h+='<label class="f">'+esc(t('p_tags'))+'</label>'+segTags();
+    }
+    if(draft.cat===ADULT)h+='<label class="f">'+esc(t('p_fin'))+'</label>'+segFin();
+    h+='<div class="foot"><button class="btn ghost" onclick="closeO(\'o-post\')">'+esc(t('cancel'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
+  }
+  if(step===2){
+    h+='<h2>'+esc(t('p_text_t'))+'</h2><p class="lead">'+esc(t('p_text_l'))+'</p>';
+    h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value">'+esc(draft.text||'')+'</textarea>';
+    h+='<label class="f">'+esc(t('p_region'))+'</label><select class="in" onchange="draft.city=this.value">'+CITIES.map(function(c){return '<option'+(c.n===draft.city?' selected':'')+'>'+esc(c.n)+'</option>'}).join('')+'</select>';
+    h+='<div class="foot"><button class="btn ghost" onclick="step=1;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
+  }
+  if(step===3){
+    var ver=ME.status==='verified';
+    h+='<h2>'+esc(t('p_reply_t'))+'</h2><p class="lead">'+esc(t('p_reply_l'))+'</p>';
+    h+=opt('site',t('p_site_t'),'<span class="pro">'+esc(t('p_site_pro'))+'</span><span class="con">'+esc(t('p_site_con'))+'</span><span>'+esc(t('p_site_lim'))+'</span>');
+    h+=opt('mail',t('p_mail_t'),'<span class="pro">'+esc(t('p_mail_pro'))+'</span><span class="con">'+esc(t('p_mail_con'))+'</span><span>'+esc(t('p_mail_lim'))+'</span>');
+    if(draft.reply==='mail'&&!ver)h+='<div class="card" id="emf3">'+emailForm()+'</div>';
+    if(draft.reply==='mail'&&ver)h+='<p class="small">'+esc(t('p_mail_ok',ME.email||''))+'</p>';
+    h+='<label class="f">'+esc(t('p_dur'))+'</label><div class="seg">';
+    [[1,t('d_today')],[2,t('d_we')],[3,t('d_3')],[7,t('d_7')],[30,t('d_30')]].forEach(function(d){var dis=d[0]>maxDays();h+='<button '+(dis?'disabled style="opacity:.4"':'')+' class="'+(draft.days===d[0]?'on':'')+'" onclick="draft.days='+d[0]+';renderPost()">'+esc(d[1])+'</button>'});
+    h+='</div><div class="foot"><button class="btn ghost" onclick="step=2;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
+  }
+  if(step===4){
+    var pp=isPeople(draft.cat);
+    var a={id:0,cat:draft.cat,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
+    h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*?<\/div><\/div>$/,'</div>')+'</div>';
+    h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t('p_consent'))+'</label>';
+    h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(t('p_pub'))+'</button></div>';
+  }
+  s.innerHTML=h;
+}
+function opt(v,ti,body){return '<div class="opt'+(draft.reply===v?' on':'')+'" onclick="draft.reply=\''+v+'\';if(draft.days>maxDays())draft.days=3;renderPost()"><b>'+esc(ti)+'</b>'+body+'</div>'}
+function localBad(x){
+  if(x.length<15)return 'e_short';
+  if(/(https?:\/\/|www\.)/i.test(x))return 'e_links';
+  if(/@\S/.test(x))return 'e_at';
+  if(/(\+?\d[\s\-\/().]*){8,}/.test(x))return 'e_phone';
+  var l=x.toLowerCase();
+  if(/armbrust|crossbow/.test(l)&&!/ab 18|18\+|volljährig|nur an erwachsene/.test(l))return 'e_arm';
+  if(/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/.test(l)&&!/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/.test(l))return 'e_med';
+  if(/kokain|heroin|amphetamin|crystal meth|marihuana|cannabis|haschisch|ecstasy|schusswaffe|pistole|revolver|munition|sprengstoff|falschgeld|gestohlen/.test(l))return 'e_ban';
+  return null;
+}
+function nextPost(){
+  if(step===1){
+    if(!/^[A-Za-zÄÖÜäöüßА-Яа-яІіЇїЄєҐґ0-9 _\-.]{2,20}$/.test(draft.nick||'')){toast(t('v_nick'));return}
+    if(isPeople(draft.cat)){
+      if(!draft.g){toast(t('v_iam'));return}
+      if(draft.cat===ADULT&&!draft.want){toast(t('v_seek'));return}
+      if(!draft.year){toast(t('v_year'));return}
+    }
+    if(draft.cat===ADULT&&typeof draft.fin==='undefined'){toast(t('v_fin'));return}
+    if(draft.cat===ADULT&&!adult){fillYears();openO('o-age');return}
+  }
+  if(step===2){var m=localBad((draft.text||'').trim());if(m){toast(t(m));return}}
+  if(step===3&&draft.reply==='mail'&&ME.status!=='verified'){toast(t('v_mail'));return}
+  step++;renderPost();
+}
+function publish(){
+  $('pub').disabled=true;var pp=isPeople(draft.cat);
+  api('post',{cat:draft.cat,kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,consent:true}).then(function(r){
+    if(!r.ok){$('pub').disabled=false;toast(r.error);if(r.need_adult){fillYears();openO('o-age')}return}
+    closeO('o-post');$('region').value=draft.city;
+    tab=draft.cat===ADULT?ADULT:'';kind='';
+    renderTabs();loadList();loadMe();
+    toast(draft.reply==='site'?t('p_done_site'):t('p_done_mail'));
+  });
+}
+
+/* ---------- Chat-Liste ---------- */
+function loadChatList(){
+  api('threads').then(function(r){
+    if(r.ok){THR=r.threads||[];SYS=r.system||[];setBadge(r.unread||0)}
+    renderChatList();
+  });
+}
+function renderChatList(){
+  var tabs=[['all','ct_all'],['buyer','ct_buyer'],['seller','ct_seller'],['sys','ct_sys']];
+  var un={all:0,buyer:0,seller:0,sys:0};
+  THR.forEach(function(x){un[x.role]+=x.unread;un.all+=x.unread});
+  SYS.forEach(function(s){if(!s.seen){un.sys++;un.all++}});
+  $('ctabs').innerHTML=tabs.map(function(c){return '<div class="tab'+(CT===c[0]?' on':'')+'" data-c="'+c[0]+'">'+esc(t(c[1]))+(un[c[0]]?' <span class="bdg on" style="vertical-align:1px;background:'+(CT===c[0]?'#fff;color:var(--ink)':'var(--acc)')+'">'+un[c[0]]+'</span>':'')+'</div>'}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#ctabs .tab'),function(e){e.onclick=function(){CT=e.getAttribute('data-c');renderChatList()}});
+  var h='';
+  if(CT==='sys'){
+    h=SYS.length?SYS.map(function(s){
+      var txt=s.code==='welcome'?t('s_welcome',SITE):(s.code==='ad_hidden'?t('s_hidden'):'');
+      return '<div class="ci" style="cursor:default"><div class="av sysav">i</div><div class="meta"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div><div class="l2"><div class="pv" style="white-space:normal;'+(s.seen?'':'color:var(--ink);font-weight:600')+'">'+esc(txt)+'</div>'+(s.seen?'':'<span class="bdg on"> </span>')+'</div></div></div>';
+    }).join(''):'<div class="empty">'+esc(t('no_sys'))+'</div>';
+    $('chatlist').innerHTML=h;
+    if(SYS.some(function(s){return !s.seen}))api('sys_seen',{}).then(function(){setTimeout(function(){SYS.forEach(function(s){s.seen=true});},4000)});
+    return;
+  }
+  var list=THR.filter(function(x){return CT==='all'||x.role===CT});
+  h=list.length?list.map(function(x){
+    var pv=x.gone?t('gone'):((x.mine_last?t('you'):'')+(x.photo&&!x.last?'📷 '+t('photo_l'):x.last));
+    return '<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+COLORS[x.ad_id%COLORS.length]+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div></div>';
+  }).join(''):'<div class="empty">'+t('chat_empty')+'</div>';
+  $('chatlist').innerHTML=h;
+}
+
+/* ---------- Chat-Ansicht ---------- */
+function renderThreadHead(){
+  var a=TH.ad||{};
+  $('th-av').style.background=COLORS[(TH.adId||0)%COLORS.length];$('th-av').textContent=(a.nick||'?').charAt(0).toUpperCase();
+  $('th-name').textContent=a.nick||'';
+  $('th-sub').textContent=TH.role==='seller'?t('ct_seller'):t('ct_buyer');
+  var pk=a.kind==='suche'?'<span class="tag ks">'+esc(t('k_suche'))+'</span>':(a.kind==='biete'&&!isPeople(a.cat)?'<span class="tag kb">'+esc(t('k_biete'))+'</span>':'');
+  $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>'+pk+'</div><div class="pc">'+esc(a.text||'')+'</div>';
+  var m='';
+  if(TH.adId)m+='<button onclick="toggleMenu();closeThread();openRep('+TH.adId+')">'+esc(t('m_report'))+'</button>';
+  m+='<button onclick="toggleMenu();openO(\'o-ext\')">'+esc(t('m_tg'))+'</button>';
+  if(TH.id)m+='<button class="bad" onclick="toggleMenu();delThread()">'+esc(t('m_delete'))+'</button>';
+  $('th-menu').innerHTML=m;
+  $('th-gone').style.display=TH.gone?'block':'none';$('th-gone').textContent=t('gone_banner');
+  $('th-in').style.display=TH.gone?'none':'flex';
+}
+function toggleMenu(){$('th-menu').classList.toggle('on')}
+function showThread(){
+  renderThreadHead();clearPhoto();$('cin').value='';
+  $('cbox').innerHTML='<div class="sys">'+esc(t('thr_sys'))+'</div>';
+  $('o-thread').classList.add('on');$('th-menu').classList.remove('on');
+  lastMsg=0;clearInterval(pollT);pollT=setInterval(function(){loadMsgs(false)},7000);
+}
+function closeThread(){
+  $('o-thread').classList.remove('on');clearInterval(pollT);pollT=null;TH=null;
+  if($('p-chat').classList.contains('on'))loadChatList();else pollBadge();
+}
+function openChat(adId){
+  var a=null;ADS.forEach(function(x){if(x.id===adId)a=x});if(!a)return;
+  if(a.mine){toast(t('e_own'));return}
+  TH={id:null,adId:adId,role:'buyer',gone:false,ad:{nick:a.nick,text:a.text,cat:a.cat,kind:a.kind}};
+  api('threads').then(function(r){
+    (r.threads||[]).forEach(function(x){if(x.ad_id===adId&&x.role==='buyer')TH.id=x.id});
+    showThread();if(TH.id)loadMsgs(true);
+  });
+}
+function openThread(id){
+  api('thread',null,'id='+id).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    TH={id:id,adId:r.ad.id,role:r.role,gone:r.gone,ad:r.ad};
+    showThread();applyMsgs(r,true);
+  });
+}
+var lastMsg=0;
+function loadMsgs(reset){
+  if(!TH||!TH.id)return;
+  if(reset)lastMsg=0;
+  var id=TH.id;
+  api('thread',null,'id='+id+'&after='+lastMsg).then(function(r){
+    if(!r.ok||!TH||TH.id!==id)return;
+    if(reset)$('cbox').innerHTML='<div class="sys">'+esc(t('thr_sys'))+'</div>';
+    applyMsgs(r,false);
+  });
+}
+function msgHtml(m){
+  var tm='<span class="tm">'+esc(fmtTime(m.t))+'</span>';
+  if(m.photo||m.photo_gone){
+    var cap=m.text?'<span class="cap">'+esc(m.text)+'</span>':'';
+    if(m.photo_gone)return '<div class="msg pm '+(m.mine?'me':'you')+'" data-id="'+m.id+'"><div class="pgone">'+esc(t('photo_gone'))+'</div>'+cap+tm+'</div>';
+    var blur=!m.mine&&!REV[m.photo];
+    return '<div class="msg pm '+(m.mine?'me':'you')+'" data-id="'+m.id+'"><div class="ph'+(blur?' bl':'')+'" data-p="'+m.photo+'" onclick="photoTap(this)"><img src="api/index.php?a=img&id='+m.photo+'" alt="" onerror="this.parentNode.innerHTML=\'<div class=pgone>'+esc(t('photo_fail'))+'</div>\'"><div class="lab">'+esc(t('show_photo'))+'</div></div>'+cap+tm+'</div>';
+  }
+  return '<div class="msg '+(m.mine?'me':'you')+'" data-id="'+m.id+'">'+esc(m.text)+tm+'</div>';
+}
+function photoTap(el){
+  var id=el.getAttribute('data-p');
+  if(el.classList.contains('bl')){REV[id]=1;el.classList.remove('bl');return}
+  $('lbimg').src='api/index.php?a=img&id='+id;openO('o-lb');
+}
+function applyMsgs(r,reset){
+  if(!$('cbox'))return;
+  if(typeof r.gone==='boolean'&&TH&&r.gone!==TH.gone){TH.gone=r.gone;renderThreadHead()}
+  if(r.ad&&TH)TH.ad=r.ad;
+  var box=$('cbox'),near=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  r.messages.forEach(function(m){lastMsg=Math.max(lastMsg,m.id);box.insertAdjacentHTML('beforeend',msgHtml(m))});
+  if(r.messages.length&&(near||reset||lastMsg===r.messages[r.messages.length-1].id&&box.children.length<4))box.scrollTop=box.scrollHeight;
+}
+function delThread(){
+  if(!TH||!TH.id)return;if(!confirm(t('del_confirm')))return;
+  api('thread_delete',{thread:TH.id}).then(function(r){if(!r.ok){toast(r.error);return}toast(t('chat_deleted'));closeThread()});
+}
+/* Foto: auf dem Geraet verkleinern (entfernt auch Standort-Daten) */
+function compress(file){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var m=1280,w=im.width,h=im.height,s=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>1200000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
+var photoOk=false;
+function pickPhoto(inp){
+  var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  if(!photoOk){if(!confirm(t('photo_rule')))return;photoOk=true}
+  $('pvtxt').textContent=t('photo_sending');$('pvstrip').classList.add('on');
+  compress(f).then(function(d){curPhoto=d;$('pvimg').src=d;$('pvtxt').textContent=Math.round(d.length*0.75/1024)+' KB'},function(){clearPhoto();toast(t('e_photo'))});
+}
+function clearPhoto(){curPhoto=null;$('pvstrip').classList.remove('on');$('pvimg').removeAttribute('src')}
+var sending=false;
+function sendMsg(){
+  if(!TH||sending)return;
+  var v=$('cin').value.trim();if(!v&&!curPhoto)return;
+  var warn=/(telegram|whatsapp|\bwa\b|\btg\b|signal|@|(\d[\s\-\/().]*){8,})/i.test(v);
+  var data={text:v};if(curPhoto)data.photo=curPhoto;
+  sending=true;
+  var p=TH.id?api('send',Object.assign({thread:TH.id},data)):api('reply',Object.assign({ad_id:TH.adId},data)).then(function(r){if(r.ok)TH.id=r.thread;return r});
+  p.then(function(r){
+    sending=false;
+    if(!r.ok){toast(r.error);return}
+    $('cin').value='';clearPhoto();
+    loadMsgs(false);
+    if(warn)$('cbox').insertAdjacentHTML('beforeend','<div class="sys">'+esc(t('warn_contacts'))+'</div>');
+    setTimeout(function(){$('cbox').scrollTop=$('cbox').scrollHeight},250);
+  });
+}
+
+/* ---------- Melden ---------- */
+var RR=['Fordert Geld','Betrug / Fake','Minderjährig','Gestohlene Fotos / Daten','Beleidigung / Drohung / Mobbing','Anderes'];
+function openRep(id){
+  repAd=id;
+  $('repopts').innerHTML=RR.map(function(r,i){return '<label class="opt" style="display:flex;gap:10px;align-items:center;padding:10px 12px"><input type="radio" name="rr" value="'+i+'" '+(i===0?'checked':'')+' style="accent-color:var(--acc)"><span style="margin:0;color:var(--ink);font-size:14px">'+esc(t('r'+i))+'</span></label>'}).join('');
+  openO('o-rep');
+}
+function sendRep(){
+  var i=document.querySelector('input[name=rr]:checked').value;
+  var data={ad_id:repAd,reason:RR[+i]};
+  var go=function(){
+    api('report',data).then(function(r){
+      closeO('o-rep');
+      toast(r.ok?(r.hidden?t('r_thx_h'):t('r_thx')):r.error);
+    });
+  };
+  if($('repev').checked){
+    api('threads').then(function(th){
+      var x=null;(th.threads||[]).forEach(function(y){if(y.ad_id===repAd)x=y});
+      if(!x){go();return}
+      api('thread',null,'id='+x.id).then(function(m){data.thread=x.id;data.messages=(m.messages||[]).map(function(z){return z.id});go()});
+    });
+  }else go();
+}
+
+/* ---------- Start ---------- */
+$('lang').onchange=function(){setLang(this.value)};
+$('locb').onclick=useLocation;
+$('region').addEventListener('change',loadList);
+$('radius').addEventListener('change',loadList);
+$('fpick').addEventListener('change',function(){pickPhoto(this)});
+$('fcam').addEventListener('change',function(){pickPhoto(this)});
+var qT=null;
+$('q').addEventListener('input',function(){
+  $('qx').style.display=this.value?'block':'none';
+  clearTimeout(qT);var v=this.value;qT=setTimeout(function(){qtxt=v.trim();loadList()},300);
+});
+$('qx').onclick=function(){$('q').value='';$('qx').style.display='none';qtxt='';loadList()};
+document.addEventListener('click',function(e){var m=$('th-menu');if(m.classList.contains('on')&&!m.contains(e.target)&&!e.target.closest('.tb .ib0:last-of-type'))m.classList.remove('on')});
+L=detectLang();
+api('cities').then(function(r){
+  if(r.ok){CITIES=r.cities;if(r.tags)TAGK=r.tags}
+  setLang(L,true);
+  loadList();pollBadge();
+  clearInterval(badgeT);badgeT=setInterval(function(){if(!TH)pollBadge();if($('p-chat').classList.contains('on')&&!TH)loadChatList()},30000);
+});
+</script>
+</body>
+</html>
