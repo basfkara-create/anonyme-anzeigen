@@ -52,7 +52,8 @@ main{padding:10px 14px}
 .tag.ks{background:#fce7f3;color:#9d174d}
 .tag.tg{background:#ede9fe;color:#5b21b6}
 .tag.ex{background:#e0e7ff;color:#3730a3}
-.card.c2{display:flex;gap:10px;align-items:flex-start;padding:10px;height:128px;overflow:hidden;box-sizing:border-box}.card.c2 .name,.card.c2 .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.card.c2 .tags{flex-wrap:nowrap;overflow:hidden}.card.c2 .tag{white-space:nowrap;flex:none}.card.c2 .meta{min-width:0}.card.c2 .txt{margin:4px 0 6px;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.card.c2 .tags{margin-bottom:0}.card.c2 .act{flex-direction:column;gap:6px;flex:none}
+.bigph{width:100%;border-radius:12px;margin:0 0 8px;display:block;cursor:zoom-in}
+.card.c2{display:flex;gap:10px;align-items:flex-start;padding:10px;height:128px;overflow:hidden;box-sizing:border-box}.card.c2 .name,.card.c2 .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.card.c2 .tags{flex-wrap:nowrap;overflow:hidden}.card.c2 .tag{white-space:nowrap;flex:none}.card.c2 .meta{min-width:0}.card.c2 .txt{margin:4px 0 6px;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.card.c2 .tags{margin-bottom:0}.card.c2 .act{flex-direction:column;gap:5px;flex:none}.card.c2.my .rb{width:32px;height:32px;font-size:15px}
 .th{position:relative;flex:none;width:92px;height:92px;border-radius:12px;overflow:hidden;background:#eee;cursor:zoom-in}.th img{width:100%;height:100%;object-fit:cover}.th span{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;border-radius:9px;padding:1px 6px}
 .rb{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer}.rb.pri{background:var(--acc);border-color:var(--acc)}
 .card.exm{border-style:dashed;opacity:.92}
@@ -260,6 +261,7 @@ textarea.in{min-height:96px;resize:vertical}
 <div class="ov" id="o-post"><div class="sheet" id="postsheet"></div></div>
 
 <!-- Overlay: Melden -->
+<div class="ov" id="o-ad"><div class="sheet" id="adsheet"></div></div>
 <div class="ov" id="o-rep"><div class="sheet">
   <h2 id="rep-t"></h2>
   <p class="lead" id="rep-l"></p>
@@ -625,13 +627,13 @@ function card(a,isMine){
   var acts=isMine?
     '<button class="rb" title="'+esc(t('edit'))+'" aria-label="'+esc(t('edit'))+'" onclick="editAd('+a.id+')">✏️</button><button class="rb" title="'+esc(t('renew'))+'" aria-label="'+esc(t('renew'))+'" onclick="renewAd('+a.id+')">🔄</button><button class="rb" title="'+esc(t('del'))+'" aria-label="'+esc(t('del'))+'" onclick="delAd('+a.id+')">🗑️</button>':
     '<button class="rb pri" title="'+esc(t('reply'))+'" aria-label="'+esc(t('reply'))+'" onclick="openChat('+a.id+')">💬</button><button class="rb" title="'+esc(t('report'))+'" aria-label="'+esc(t('report'))+'" onclick="openRep('+a.id+')">🚩</button>';
-  return '<div class="card c2'+(isMine?' my':'')+'">'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
+  return '<div class="card c2'+(isMine?' my':'')+'"'+(a.id?' onclick="if(!event.target.closest(\'button\'))openAd('+a.id+')"':'')+'>'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
 }
 function thumb(a,col){
   var fu=(a.photos||[]).map(function(i){return 'api/index.php?a=adimg&id='+i}),n=fu.length+(a.pv||[]).length;
   if(!n)return '<div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div>';
   var src=(a.photos||[]).length?'api/index.php?a=adimg&t=1&id='+a.photos[0]:a.pv[0];
-  return '<div class="th"'+(fu.length?' data-f="'+fu.join('|')+'" onclick="lbOpen(this.getAttribute(\'data-f\'))"':'')+'><img src="'+src+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">'+(n>1?'<span>'+n+'</span>':'')+'</div>';
+  return '<div class="th"'+''+'><img src="'+src+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">'+(n>1?'<span>'+n+'</span>':'')+'</div>';
 }
 var LB=[],LBI=0;
 function lbOpen(u){LB=u.split('|');LBI=0;$('lbimg').src=LB[0];openO('o-lb')}
@@ -729,6 +731,21 @@ function emailVerify(){
   });
 }
 function renewAd(id){var d=ME.limits.maxDays;api('ad_renew',{id:id,days:d}).then(function(r){toast(r.ok?t('renewed',d):r.error);loadMe()})}
+function openAd(id){
+  var a=null;ADS.concat(ME.ads||[]).forEach(function(x){if(x.id===id)a=x});if(!a)return;
+  var mine=false;(ME.ads||[]).forEach(function(x){if(x.id===id)mine=true});
+  var fu=(a.photos||[]).map(function(i){return 'api/index.php?a=adimg&id='+i}),all=fu.join('|');
+  var sub=[];if(a.g){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
+  sub.push(a.city);sub.push(a.km?t('km',a.km):t('here'));
+  var h='<h2>'+esc(a.nick)+(a.ver?' <span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</h2><p class="lead">'+esc(sub.join(' · '))+'</p>';
+  fu.forEach(function(u,i){h+='<img class="bigph" loading="lazy" src="'+u+'" alt="" onclick="lbOpen(\''+all+'\')">'});
+  h+='<div class="txt" style="font-size:16px;-webkit-line-clamp:unset;display:block">'+esc(a.text).replace(/\n/g,'<br>')+'</div>';
+  h+='<div class="tags"><span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>'+(a.g?'':'<span class="tag '+(a.kind==='suche'?'ks':'kb')+'">'+esc(a.kind==='suche'?t('k_suche'):t('k_biete'))+'</span>')+tagChips(a)+'</div>';
+  h+=mine?'<div class="foot"><button class="btn ghost" onclick="closeO(\'o-ad\');editAd('+id+')">'+esc(t('edit'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');renewAd('+id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');delAd('+id+')">'+esc(t('del'))+'</button></div>':
+    '<div class="foot"><button class="btn" onclick="closeO(\'o-ad\');openChat('+id+')">'+esc(t('reply'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');openRep('+id+')">'+esc(t('report'))+'</button></div>';
+  h+='<div class="foot"><button class="btn ghost" style="width:100%" onclick="closeO(\'o-ad\')">'+esc(t('cancel'))+'</button></div>';
+  $('adsheet').innerHTML=h;openO('o-ad');
+}
 function editAd(id){
   var a=null;ME.ads.forEach(function(x){if(x.id===id)a=x});if(!a)return;
   draft={edit:id,cat:a.cat,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),old:(a.photos||[]).slice(),photos:[]};
