@@ -1338,7 +1338,11 @@ function topSync(){
   b.classList.toggle('on',on);
   if(on){b.textContent=x.down?'↓':'↑';b.setAttribute('aria-label',x.down?'Nach unten':'Nach oben');b.style.bottom=x.b+'px'}
 }
-function topGo(){var e=topEl&&topEl.el;if(e)e.scrollTo({top:topEl.down?e.scrollHeight:0,behavior:'smooth'})}
+function topGo(){   /* immer 0,18 s, egal wie lang die Seite ist */
+  var x=topEl,e=x&&x.el;if(!e)return;var a=e.scrollTop,t0=null;
+  function f(n){if(t0===null)t0=n;var k=Math.min(1,(n-t0)/180),z=x.down?e.scrollHeight-e.clientHeight:0;e.scrollTo({top:a+(z-a)*(1-Math.pow(1-k,3)),behavior:'instant'});if(k<1)requestAnimationFrame(f)}
+  requestAnimationFrame(f);
+}
 document.addEventListener('scroll',topSync,{passive:true,capture:true});
 window.addEventListener('resize',topSync);
 (function(){var o=new MutationObserver(function(){setTimeout(topSync,30)});Array.prototype.forEach.call(document.querySelectorAll('.page,.ov,.full'),function(e){o.observe(e,{attributes:true,attributeFilter:['class']})})})();
