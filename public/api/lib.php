@@ -184,7 +184,11 @@ function dist_km(string $a, string $b): int {
   $n = fn($x) => preg_replace('/^\d{5} /', '', $x);
   return ($d < 20 && $n($a) === $n($b)) ? 0 : $d;   // gleicher Ort, nur einmal mit und einmal ohne PLZ
 }
+/** Bereich 18+: AUS bis zur Antwort des Anwalts. Zum Oeffnen hier false durch true ersetzen, sonst nichts */
+function adult_on(): bool { return (bool)cfg('adult_on', false); }
+function adult_fail(): void { adult_on() ? fail('Altersbestätigung nötig', 403, ['need_adult'=>true]) : fail('Dieser Bereich ist zurzeit geschlossen.', 403); }
 function adult_ok(): bool {
+  if (!adult_on()) return false;
   $c = $_COOKIE['adult'] ?? '';
   if (!preg_match('/^(\d+)\.([a-f0-9]{32})$/', $c, $m)) return false;
   return hash_equals(substr(hash_hmac('sha256', 'adult'.$m[1], cfg('salt','x')), 0, 32), $m[2]) && (int)$m[1] > time() - 86400*180;

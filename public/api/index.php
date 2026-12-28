@@ -53,6 +53,7 @@ function act_cities(): void {
   out(['ok'=>true, 'cities'=>$c, 'cats'=>CATS, 'tags'=>TAGS]);
 }
 function act_adult(): void {
+  if (!adult_on()) adult_fail();
   $b = body(); $y = (int)($b['year'] ?? 0); $ok = !empty($b['confirm']);
   if (!$ok || $y < 1900 || $y > (int)date('Y') - 19) fail('Du musst mindestens 18 Jahre alt sein.', 403);
   adult_set(); out(['ok'=>true]);
@@ -70,7 +71,7 @@ function act_list(): void {
   $qs = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 60));
   $tag = (string)($_GET['tag'] ?? '');
   $ag = (string)($_GET['ag'] ?? ''); $aw = (string)($_GET['aw'] ?? '');
-  if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
+  if ($cat === ADULT_CAT && !adult_ok()) adult_fail();
   $sql = "SELECT * FROM ads WHERE status='ok' AND expires>?";
   $p = [time()];
   if ($cat !== '' && in_array($cat, CATS, true)) { $sql .= ' AND cat=?'; $p[] = $cat;
@@ -110,7 +111,7 @@ function act_list(): void {
   usort($res, fn($x, $y) => $key($x) <=> $key($y));
   $tot = count($res); $pages = max(1, (int)ceil($tot / PER_PAGE)); $page = max(1, min($pages, (int)($_GET['page'] ?? 1)));   // nur die gezeigte Seite wird voll geladen
   $ads = array_map(fn($c) => ad_view($c[0], $city, $u ? (int)$u['id'] : null), array_slice($res, ($page - 1) * PER_PAGE, PER_PAGE));
-  out(['ok'=>true,'ads'=>$ads,'total'=>$tot,'page'=>$page,'pages'=>$pages,'per'=>PER_PAGE,'adult'=>adult_ok(),'radius'=>$used,'auto'=>$auto,'widened'=>$auto && $used > 10]);
+  out(['ok'=>true,'ads'=>$ads,'total'=>$tot,'page'=>$page,'pages'=>$pages,'per'=>PER_PAGE,'adult'=>adult_ok(),'adult_on'=>adult_on(),'radius'=>$used,'auto'=>$auto,'widened'=>$auto && $used > 10]);
 }
 
 function unread_total(array $u): int {
@@ -196,7 +197,7 @@ function act_post(): void {
   $sub = ''; if (isset(SUBS[$cat])) { $sub = (string)($b['sub'] ?? ''); if (!isset(SUBS[$cat][$sub])) fail('Bitte eine Unterkategorie wählen.'); }
   $price = null; $vb = 0;   // Preis nur bei Waren und Diensten
   if ($sub !== '' && $sub !== 'schenk') { $price = parse_price((string)($b['price'] ?? '')); if ($price === -1) fail('Der Preis stimmt nicht. Beispiel: 50 oder 49,90'); $vb = !empty($b['vb']) ? 1 : 0; }
-  if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
+  if ($cat === ADULT_CAT && !adult_ok()) adult_fail();
   if (empty($b['consent'])) fail('Bitte bestätige die Veröffentlichung.');
   $people = ($cat === ADULT_CAT || $cat === WALK_CAT);   // nur hier sind Angaben zur Person nötig
   $kind = in_array(($b['kind'] ?? ''), ['biete','suche'], true) ? $b['kind'] : 'biete';
@@ -376,7 +377,7 @@ function act_reply(): void {
   $ad = q("SELECT * FROM ads WHERE id=? AND status='ok' AND expires>?", [$id, time()])->fetch();
   if (!$ad) fail('Anzeige nicht mehr verfügbar.', 404);
   if ((int)$ad['user_id'] === (int)$u['id']) fail('Das ist deine eigene Anzeige.');
-  if ($ad['cat'] === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
+  if ($ad['cat'] === ADULT_CAT && !adult_ok()) adult_fail();
   [$t, $img] = chat_payload();
   $th = q('SELECT * FROM threads WHERE ad_id=? AND buyer_id=?', [$id, $u['id']])->fetch();
   if (!$th) {

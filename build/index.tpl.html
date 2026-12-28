@@ -320,7 +320,8 @@ function t(k){var s=(T[L]&&T[L][k]!=null)?T[L][k]:(T.de[k]!=null?T.de[k]:k);for(
 function srvErr(m){m=String(m||'');for(var i=0;i<SRV.length;i++){if(m.indexOf(SRV[i][0])===0){var w=m.match(/„([^“]*)“/);return t(SRV[i][1],w?w[1]:'')}}return m}
 var COLORS=['#0f766e','#b45309','#6d28d9','#be123c','#1d4ed8','#4d7c0f','#0e7490','#a21caf'];
 var ADULT='Kennenlernen 18+',WALK='Spaziergang & Treffen';
-var CATS=['Waren','Dienste',WALK,ADULT];
+var CATS=['Waren','Dienste',WALK];   /* 18+ kommt nur dazu, wenn der Server es meldet */
+function setAdultOn(on){var h=CATS.indexOf(ADULT)>=0;if(h===!!on)return;CATS=on?CATS.concat([ADULT]):CATS.filter(function(c){return c!==ADULT});if(!on&&tab===ADULT)tab='';renderTabs()}
 var CATKEY={'Waren':'c_Waren','Dienste':'c_Dienste','Spaziergang & Treffen':'c_walk','Kennenlernen 18+':'c_adult'};
 var TAGK=['fetisch','paare','massage','freundschaft','einmalig','beziehung','nurchat','spaziergang','ausgehen','ichsahdich'];
 var CITIES=[];
@@ -669,7 +670,7 @@ function loadList(){
     if(my!==listSeq)return;
     if(r.need_adult||(r.error&&r.error===t('e_needadult'))){adult=false;fillYears();openO('o-age');$('count').textContent='';return}
     if(!r.ok){$('count').textContent='';$('list').innerHTML='<div class="empty">'+esc(r.error)+'</div>';renderPager(0);return}
-    adult=!!r.adult;ADS=r.ads;PAGE=r.page;
+    setAdultOn(r.adult_on);adult=!!r.adult;ADS=r.ads;PAGE=r.page;
     var rt=r.radius>=1000?t('r_all'):t('r_km',r.radius);
     $('count').textContent=t('cnt',r.pages>1?t('pg_of',(r.page-1)*r.per+1,(r.page-1)*r.per+ADS.length,r.total):r.total,city,rt)+(r.widened?' ('+t('r_auto')+')':'');
     $('list').innerHTML=ADS.length?ADS.map(function(a){return card(a,false,a.mine)}).join('')+(tab&&r.page===r.pages?exampleCards():''):exampleCards()+'<div class="empty">'+t('empty')+'</div>';
