@@ -759,7 +759,7 @@ function photoPicker(){
   (draft.old||[]).forEach(function(i,k){h+='<div class="pkt"><img src="api/index.php?a=adimg&t=1&id='+i+'" alt=""><button type="button" onclick="rmPhoto(0,'+k+')">✕</button></div>'});
   (draft.photos||[]).forEach(function(d,k){h+='<div class="pkt"><img src="'+d+'" alt=""><button type="button" onclick="rmPhoto(1,'+k+')">✕</button></div>'});
   if(n<10)h+='<label class="pkt add"><input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(this.files)">+</label>';
-  return h+'</div><p class="small">'+esc(t('ph_note',n))+'</p>';
+  return h+'</div><p class="small">'+esc(t(ME.trusted&&draft.cat!==ADULT?'ph_note_t':'ph_note',n))+'</p>';
 }
 function rmPhoto(isNew,k){(isNew?draft.photos:draft.old).splice(k,1);renderPost()}
 function addPhotos(files){

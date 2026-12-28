@@ -310,6 +310,32 @@ function price_txt(array $a): string {
   $c = (int)$a['price'];
   return number_format($c / 100, $c % 100 ? 2 : 0, ',', '.').' €'.(!empty($a['vb']) ? ' VB' : '');
 }
+/* Vertraute Verkaeufer: bestaetigte E-Mail, genug freigegebene Foto-Anzeigen, keine offene Meldung -> neue Fotos ohne Vorpruefung (nie in 18+) */
+function ensure_trust(): void {
+  static $done = false; if ($done) return; $done = true;
+  foreach ([['users', 'trust'], ['ads', 'appr']] as [$t, $c]) {
+    try { q("SELECT $c FROM $t LIMIT 1")->fetch(); }
+    catch (Throwable $e) { try { db()->exec("ALTER TABLE $t ADD COLUMN $c INT NOT NULL DEFAULT 0"); } catch (Throwable $e2) { /* schon da */ } }
+  }
+}
+function trust_n(): int { return max(1, (int)cfg('trust_after', 5)); }
+function trusted(int $uid): bool {
+  ensure_trust();
+  $u = q('SELECT verified, trust FROM users WHERE id=?', [$uid])->fetch();
+  if (!$u || (int)$u['verified'] !== 1 || (int)$u['trust'] < trust_n()) return false;
+  return !q("SELECT 1 FROM reports r JOIN ads a ON a.id=r.ad_id WHERE a.user_id=? AND r.status='open' LIMIT 1", [$uid])->fetch();
+}
+/** Freigabe zaehlt pro Anzeige nur einmal, und nur mit Fotos ausserhalb von 18+ */
+function trust_approved(int $adId): void {
+  ensure_trust();
+  $a = q('SELECT user_id, cat, appr FROM ads WHERE id=?', [$adId])->fetch();
+  if (!$a || (int)$a['appr'] || $a['cat'] === ADULT_CAT || !q('SELECT 1 FROM adphotos WHERE ad_id=? LIMIT 1', [$adId])->fetch()) return;
+  q('UPDATE ads SET appr=1 WHERE id=?', [$adId]); q('UPDATE users SET trust=trust+1 WHERE id=?', [$a['user_id']]);
+}
+function trust_reset(int $adId): void {
+  ensure_trust(); $a = q('SELECT user_id FROM ads WHERE id=?', [$adId])->fetch();
+  if ($a) q('UPDATE users SET trust=0 WHERE id=?', [$a['user_id']]);
+}
 function ensure_adphotos(): void {
   static $done = false; if ($done) return; $done = true;
   $my = cfg('driver','mysql') !== 'sqlite';

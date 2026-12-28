@@ -117,7 +117,7 @@ function act_me(): void {
   $ads = q("SELECT * FROM ads WHERE user_id=? AND expires>? AND status<>'del' ORDER BY created DESC", [$u['id'], time() - 86400*3])->fetchAll();
   out(['ok'=>true,'status'=>(int)$u['verified'] === 1 ? 'verified' : 'anon','email'=>$u['email'] ? preg_replace('/(^.).*(@.*$)/', '$1***$2', $u['email']) : null,
        'ads'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), $ads), 'adult'=>adult_ok(),
-       'limits'=>limits($u), 'unread'=>unread_total($u)]);
+       'trusted'=>trusted((int)$u['id']), 'limits'=>limits($u), 'unread'=>unread_total($u)]);
 }
 function limits(array $u): array {
   $v = (int)$u['verified'] === 1;
@@ -186,7 +186,7 @@ function act_post(): void {
   if (count($keep) + count($newp) > MAX_PHOTOS) fail('Höchstens '.MAX_PHOTOS.' Fotos pro Anzeige.');
   $proc = [];
   foreach ($newp as $p64) { rate('adphoto', 400, 3600); $full = photo_process($p64); $proc[] = [base64_encode($full), base64_encode(photo_thumb($full))]; }
-  $pending = $proc && ($cat === ADULT_CAT || cfg('photo_premod', true));
+  $pending = $proc && ($cat === ADULT_CAT || (cfg('photo_premod', true) && !trusted((int)$u['id'])));
   if ($old) {
     q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=?,sub=?,price=?,vb=? WHERE id=?',
       [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$price,$vb,$old['id']]);
@@ -418,6 +418,8 @@ function act_email_start(): void {
 }
 /* Anzeigen und Chats eines anonymen Browsers in das bestehende Konto uebernehmen */
 function merge_user(int $from, int $to): void {
+  ensure_trust(); $tr = (int)q('SELECT trust FROM users WHERE id=?', [$from])->fetchColumn();
+  if ($tr) { q('UPDATE users SET trust=trust+? WHERE id=?', [$tr, $to]); q('UPDATE users SET trust=0 WHERE id=?', [$from]); }
   q('UPDATE ads SET user_id=? WHERE user_id=?', [$to, $from]);
   foreach (q('SELECT id, buyer_id, seller_id FROM threads WHERE buyer_id=? OR seller_id=?', [$from, $from])->fetchAll() as $th) {
     $col = (int)$th['buyer_id'] === $from ? 'buyer_id' : 'seller_id';
