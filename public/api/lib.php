@@ -177,8 +177,32 @@ function adult_set(): void {
   $ts = time();
   cookie_set('adult', $ts.'.'.substr(hash_hmac('sha256', 'adult'.$ts, cfg('salt','x')), 0, 32), 180);
 }
+function smtp_send(string $to, string $subject, string $text): bool {
+  $host = cfg('smtp_host', 'smtp.ionos.de'); $port = (int)cfg('smtp_port', 465);
+  $user = cfg('smtp_user', cfg('mail_from')); $pass = cfg('smtp_pass', '');
+  $secure = cfg('smtp_secure', 'ssl');
+  $fp = @stream_socket_client(($secure === 'ssl' ? 'ssl://' : 'tcp://').$host.':'.$port, $en, $es, 15);
+  if (!$fp) return false;
+  stream_set_timeout($fp, 15);
+  $rd = function() use ($fp) { $r = ''; while (($l = fgets($fp, 1024)) !== false) { $r .= $l; if (strlen($l) < 4 || $l[3] === ' ') break; } return $r; };
+  $cmd = function(string $c, string $ok) use ($fp, $rd) { fwrite($fp, $c."\r\n"); $r = $rd(); return strpos($r, $ok) === 0; };
+  $from = cfg('mail_from');
+  $good = strpos($rd(), '220') === 0
+    && $cmd('EHLO anonymeanzeigen.de', '250')
+    && $cmd('AUTH LOGIN', '334') && $cmd(base64_encode($user), '334') && $cmd(base64_encode($pass), '235')
+    && $cmd('MAIL FROM:<'.$from.'>', '250') && $cmd('RCPT TO:<'.$to.'>', '250') && $cmd('DATA', '354');
+  if ($good) {
+    $name = '=?UTF-8?B?'.base64_encode(cfg('site_name')).'?=';
+    $msg = "From: $name <$from>\r\nTo: <$to>\r\nSubject: =?UTF-8?B?".base64_encode($subject)."?=\r\nDate: ".date('r')."\r\nMessage-ID: <".bin2hex(random_bytes(8)).'@anonymeanzeigen.de>'."\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($text));
+    fwrite($fp, $msg."\r\n.\r\n");
+    $good = strpos($rd(), '250') === 0;
+  }
+  @fwrite($fp, "QUIT\r\n"); @fclose($fp);
+  return $good;
+}
 function send_mail(string $to, string $subject, string $text): void {
   if (cfg('debug', false)) { @file_put_contents(__DIR__.'/../../data/mail.log', date('c')." TO $to | $subject | $text\n", FILE_APPEND); return; }
+  if (cfg('smtp_pass', '') !== '' && smtp_send($to, $subject, $text)) return;
   $h = 'From: '.cfg('site_name').' <'.cfg('mail_from').">\r\nContent-Type: text/plain; charset=UTF-8\r\n";
   @mail($to, '=?UTF-8?B?'.base64_encode($subject).'?=', $text, $h);
 }

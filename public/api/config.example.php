@@ -15,6 +15,7 @@ return [
   'site_name'  => 'Anonyme Anzeigen',    // Name kann spaeter geaendert werden
   'site_url'   => 'https://example.de',  // ohne / am Ende
   'mail_from'  => 'no-reply@example.de', // Absender-Adresse bei IONOS anlegen
+  'smtp_pass'  => '',                    // Passwort des Postfachs mail_from (nur hier eintragen, nie im Chat)
   'debug'      => false,                 // true nur beim Testen (Code in Antwort + Log statt Mail)
 
   'report_threshold' => 3,   // so viele verschiedene Meldungen verstecken eine Anzeige
