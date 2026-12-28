@@ -207,7 +207,8 @@ function act_post(): void {
     q('UPDATE ads SET chg=? WHERE id=?', [$ch && $ch[2] ? time() : 0, $oid]);
     if ($sus !== '') { q("UPDATE ads SET status='hidden', sus=? WHERE id=?", [mb_substr($sus, 0, 60), $oid]); $pending = true; }
     if ($old['status'] === 'hidden') { q("UPDATE ads SET note='' WHERE id=?", [$oid]); $pending = true; }   // zurueckgegeben und korrigiert: wieder in die Warteschlange
-    if ($pending) ping_safe($oid, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : ($old['status'] === 'hidden' ? 'Geänderte Anzeige' : 'Neues Foto in einer Anzeige'));   // war sie online, bleibt sie online, nur die neuen Fotos warten
+    $nt = $old['text'] !== $text && $ch && $ch[2];   // neuer Text: Anzeige bleibt online, Admin bekommt Bescheid
+    if ($pending || $nt) ping_safe($oid, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : ($old['status'] === 'hidden' ? 'Geänderte Anzeige' : ($pending ? ($nt ? 'Neues Foto und neuer Text' : 'Neues Foto in einer Anzeige') : 'Text geändert')));   // war sie online, bleibt sie online, nur die neuen Fotos warten
     out(['ok'=>true,'id'=>$oid,'pending'=>(bool)$pending,'online'=>$old['status'] === 'ok' && $sus === '', 'check'=>$sus !== '']);
   }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
@@ -289,7 +290,7 @@ function act_adm_act(): void {
   rate('admact', 120, 3600); $b = body(); $a = adm_ad('act', (string)($b['k'] ?? ''));
   if (!$a) fail('Die Anzeige wurde inzwischen geändert oder schon erledigt. Antippen zum Ansehen.', 409);
   if (($b['do'] ?? '') === 'ok') { approve_ad((int)$a['id'], (int)explode('-', ad_mark($a))[1]); out(['ok'=>true, 'msg'=>'✓ Erlaubt, ist online']); }
-  if (($b['do'] ?? '') === 'no' && $a['status'] === 'hidden') { return_ad((int)$a['id'], ''); out(['ok'=>true, 'msg'=>'✕ Abgelehnt, bleibt unsichtbar']); }
+  if (($b['do'] ?? '') === 'no' && ($a['status'] === 'hidden' || text_new($a))) { return_ad((int)$a['id'], ''); out(['ok'=>true, 'msg'=>$a['status'] === 'hidden' ? '✕ Abgelehnt, bleibt unsichtbar' : '✕ Abgelehnt, nicht mehr sichtbar']); }
   fail('Unbekannte Aktion', 400);
 }
 /* Alle zu pruefenden Fotos in einem Bild (2:1), damit nichts ungesehen freigegeben wird */

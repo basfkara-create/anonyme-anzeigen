@@ -472,13 +472,21 @@ function admin_ping(int $adId, string $what): void {
   }
   meta_set('apend', '1');
 }
+/** Online-Anzeige mit noch nicht angesehenem neuem Text? Liefert ['neu'=>..., 'weg'=>...] oder null */
+function text_new(array $a): ?array {
+  $o = empty($a['snap']) ? null : json_decode($a['snap'], true);
+  if ($a['status'] !== 'ok' || !is_array($o) || !isset($o['text']) || $o['text'] === $a['text']) return null;
+  $d = word_diff($o['text'], $a['text']); $r = [];
+  foreach (['neu'=>'b', 'weg'=>'s'] as $k => $t) { preg_match_all('~<'.$t.' [^>]*>(.*?)</'.$t.'>~su', $d, $m); $w = html_entity_decode(implode(' ', $m[1]), ENT_QUOTES, 'UTF-8'); $r[$k] = mb_strlen($w) > 80 ? mb_substr($w, 0, 80).' …' : $w; }
+  return $r;
+}
 /** Titel, Text und Extras: Bilder als Collage, Knoepfe nur, wenn etwas zu entscheiden ist */
 function admin_note(array $a, string $what, bool $wait): array {
   $new = q('SELECT id FROM adphotos WHERE ad_id=?'.($a['status'] === 'ok' ? ' AND ok=0' : '').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN);
-  $txt = preg_replace('/\s+/u', ' ', $a['text']); $pt = price_txt($a); $long = mb_strlen($txt) > 300;
+  $txt = preg_replace('/\s+/u', ' ', $a['text']); $pt = price_txt($a); $tn = text_new($a); $mx = $tn ? 200 : 300; $long = mb_strlen($txt) > $mx;
   $x = []; if ($new) $x['i'] = 'api/index.php?a=collage&t='.rawurlencode(adm_sign('pic-'.ad_mark($a), 2 * 86400));
-  if ($wait) { $x['k'] = adm_sign('act-'.ad_mark($a), 2 * 86400); $x['n'] = $a['status'] === 'hidden' ? 1 : 0; }   // n: Ablehnen moeglich
-  return [$what.($wait ? '' : ' ist online'), ($pt !== '' ? $pt.' · ' : '').$a['city'].(count($new) ? ' · '.count($new).' Foto(s)' : '')."\n".mb_substr($txt, 0, 300).($long ? ' … (gekürzt, bitte antippen)' : ''), $x];
+  if ($wait || $tn) { $x['k'] = adm_sign('act-'.ad_mark($a), 2 * 86400); $x['n'] = $a['status'] === 'hidden' || $tn ? 1 : 0; }   // n: Ablehnen moeglich
+  return [$what.($wait || $tn ? '' : ' ist online'), ($pt !== '' ? $pt.' · ' : '').$a['city'].(count($new) ? ' · '.count($new).' Foto(s)' : '')."\n".($tn && $tn['neu'] !== '' ? 'Neu: '.$tn['neu']."\n" : '').($tn && $tn['weg'] !== '' ? 'Weg: '.$tn['weg']."\n" : '').mb_substr($txt, 0, $mx).($long ? ' … (gekürzt, bitte antippen)' : ''), $x];
 }
 function admin_flush(): void {
   if (meta_get('apend') === '') return;
