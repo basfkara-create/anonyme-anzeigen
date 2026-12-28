@@ -1154,6 +1154,7 @@ $('q').addEventListener('input',function(){
   $('qx').style.display=this.value?'block':'none';
   clearTimeout(qT);var v=this.value;qT=setTimeout(function(){qtxt=v.trim();loadList()},300);
 });
+$('q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();clearTimeout(qT);qtxt=this.value.trim();loadList();this.blur()}});
 $('qx').onclick=function(){$('q').value='';$('qx').style.display='none';qtxt='';loadList()};
 document.addEventListener('click',function(e){var m=$('th-menu');if(m.classList.contains('on')&&!m.contains(e.target)&&!e.target.closest('.tb .ib0:last-of-type'))m.classList.remove('on')});
 L=detectLang();

@@ -75,7 +75,7 @@ function act_list(): void {
   $cands = [];
   foreach ($rows as $r) {
     $mine = $u && (int)$r['user_id'] === (int)$u['id'];
-    if ($qs !== '' && !$mine) {
+    if ($qs !== '') {
       $hay = norm($r['nick'].' '.$r['text'].' '.$r['city'].' '.$r['cat'].' '.(SUBS[$r['cat']][$r['sub'] ?? ''] ?? '').' '.($r['tags'] ?? ''));
       if (!search_match($hay, $qs)) continue;
     }
@@ -92,7 +92,7 @@ function act_list(): void {
   } else $used = max(5, min(1000, (int)$rawR));
   $res = [];
   foreach ($cands as [$r, $d, $mine]) {
-    if ($d > $used && !$mine) continue;
+    if ($d > $used && (!$mine || $qs !== '')) continue;
     $res[] = ad_view($r, $city, $u ? (int)$u['id'] : null);
   }
   $now = time();
