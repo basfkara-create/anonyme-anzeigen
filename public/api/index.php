@@ -117,7 +117,7 @@ function act_me(): void {
 }
 function limits(array $u): array {
   $v = (int)$u['verified'] === 1;
-  return ['maxDays'=>$v ? 30 : 3, 'perDay'=>$v ? 5 : 1];
+  return ['maxDays'=>$v ? 30 : 3, 'perDay'=>$v ? 50 : 20];
 }
 
 function bad_text(string $t, string $cat = ''): ?string {
@@ -136,7 +136,7 @@ function bad_text(string $t, string $cat = ''): ?string {
 }
 
 function act_post(): void {
-  $u = need_user(); rate('post', 10, 3600);
+  $u = need_user(); rate('post', 60, 3600);
   $b = body(); $lim = limits($u);
   $editId = (int)($b['edit_id'] ?? 0); $old = null;
   if ($editId) {
