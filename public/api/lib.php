@@ -220,7 +220,7 @@ function send_mail(string $to, string $subject, string $text): bool {
 }
 function age_of(int $byear): int { return (int)date('Y') - $byear; }
 function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array {
-  ensure_adphotos();
+  ensure_adphotos(); $own = $viewerId !== null && (int)$a['user_id'] === $viewerId;
   $seller = q('SELECT verified FROM users WHERE id=?', [$a['user_id']])->fetch();
   $by = (int)$a['byear'];
   return [
@@ -229,9 +229,9 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
     'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : 0,
     'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
     'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'],
-    'photos'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=? ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN)),
+    'photos'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=?'.($own ? '' : ' AND ok=1').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN)),
     'boost'=>(int)($a['boost'] ?? 0), 'mine'=>$viewerId !== null && (int)$a['user_id'] === $viewerId, 'status'=>$a['status'],
-  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode']] : []);
+  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode'], 'note'=>(string)($a['note'] ?? ''), 'pend'=>(int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0', [$a['id']])->fetchColumn()] : []);
 }
 
 /* ---------- Suche ---------- */
@@ -311,6 +311,52 @@ function price_txt(array $a): string {
   return number_format($c / 100, $c % 100 ? 2 : 0, ',', '.').' €'.(!empty($a['vb']) ? ' VB' : '');
 }
 /* Vertraute Verkaeufer: bestaetigte E-Mail, genug freigegebene Foto-Anzeigen, keine offene Meldung -> neue Fotos ohne Vorpruefung (nie in 18+) */
+/* ---------- Was hat sich seit der letzten Durchsicht geaendert? ---------- */
+function ad_state(int $id): array {
+  ensure_sub(); ensure_price(); ensure_adphotos();
+  $a = q('SELECT * FROM ads WHERE id=?', [$id])->fetch(); if (!$a) return [];
+  return ['text'=>$a['text'], 'price'=>price_txt($a), 'cat'=>SUBS[$a['cat']][$a['sub'] ?? ''] ?? '', 'city'=>$a['city'], 'nick'=>$a['nick'],
+    'ph'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=? ORDER BY pos, id', [$id])->fetchAll(PDO::FETCH_COLUMN))];
+}
+function snap_save(int $id): void { q('UPDATE ads SET snap=?, chg=0 WHERE id=?', [json_encode(ad_state($id), JSON_UNESCAPED_UNICODE), $id]); }
+/** Wortweiser Vergleich, gibt fertiges HTML: Neues rot, Entferntes grau durchgestrichen */
+function word_diff(string $old, string $new): string {
+  $a = preg_split('/(\s+)/u', $old, -1, PREG_SPLIT_NO_EMPTY); $b = preg_split('/(\s+)/u', $new, -1, PREG_SPLIT_NO_EMPTY);
+  $n = count($a); $m = count($b); $l = array_fill(0, $n + 1, array_fill(0, $m + 1, 0));
+  for ($i = $n - 1; $i >= 0; $i--) for ($j = $m - 1; $j >= 0; $j--) $l[$i][$j] = $a[$i] === $b[$j] ? $l[$i+1][$j+1] + 1 : max($l[$i+1][$j], $l[$i][$j+1]);
+  $h = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); $o = []; $i = $j = 0;
+  while ($i < $n || $j < $m) {
+    if ($i < $n && $j < $m && $a[$i] === $b[$j]) { $o[] = $h($a[$i]); $i++; $j++; }
+    elseif ($i < $n && ($j >= $m || $l[$i+1][$j] >= $l[$i][$j+1])) { $o[] = '<s style="color:#888">'.$h($a[$i]).'</s>'; $i++; }
+    else { $o[] = '<b style="color:#d00">'.$h($b[$j]).'</b>'; $j++; }
+  }
+  return implode(' ', $o);
+}
+/** [Zeilen als HTML, neue Foto-IDs] oder null, wenn nichts zu vergleichen ist */
+function ad_changes(array $ad): ?array {
+  if (empty($ad['snap'])) return null;
+  $o = json_decode($ad['snap'], true); if (!is_array($o) || !$o) return null;
+  $c = ad_state((int)$ad['id']); $r = [];
+  if ($o['text'] !== $c['text']) $r[] = 'Text: '.word_diff($o['text'], $c['text']);
+  foreach (['price'=>'Preis', 'cat'=>'Kategorie', 'city'=>'Ort', 'nick'=>'Name'] as $k => $n)
+    if (($o[$k] ?? '') !== $c[$k]) $r[] = $n.': '.word_diff(($o[$k] ?? '') !== '' ? $o[$k] : 'keine Angabe', $c[$k] !== '' ? $c[$k] : 'keine Angabe');
+  $add = array_values(array_diff($c['ph'], $o['ph'])); $del = count(array_diff($o['ph'], $c['ph']));
+  if ($add) $r[] = '<b style="color:#d00">'.count($add).' neue(s) Foto(s)</b>';
+  if ($del) $r[] = $del.' Foto(s) entfernt';
+  if (!$add && !$del && $o['ph'] !== $c['ph']) $r[] = 'Fotos anders sortiert';
+  return [$r, $add];
+}
+/** Gruende, die der Admin beim Zurueckgeben oder Loeschen waehlt */
+const WHY = ['Nacktbild oder zu freizügiges Foto','Foto passt nicht zur Anzeige','Foto unscharf oder nichts zu erkennen','Fremdes Foto aus dem Internet','Kontaktdaten im Foto oder Text','Text ist unklar, bitte genauer beschreiben','Preis stimmt nicht','Falsche Kategorie','Dieser Artikel ist hier verboten','Verdacht auf Betrug'];
+function tell_owner(int $adId, string $code, string $why): void {
+  $a = q('SELECT user_id, text FROM ads WHERE id=?', [$adId])->fetch(); if (!$a) return;
+  q('INSERT INTO sysmsg (user_id,code,ref,created,txt) VALUES (?,?,?,?,?)', [$a['user_id'], $code, $adId, time(), $why]);
+  $u = q('SELECT email, verified FROM users WHERE id=?', [$a['user_id']])->fetch();
+  if (!$u || !$u['email'] || (int)$u['verified'] !== 1) return;
+  $t = '„'.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 60).'“';
+  $m = $code === 'ad_fix' ? "Deine Anzeige $t ist noch nicht sichtbar. Bitte ändere sie:\n\n$why\n\nÖffne die Seite, tippe im Profil auf den Stift und speichere. Danach prüfen wir sie noch einmal:\n" : "Deine Anzeige $t wurde gelöscht.\n\nGrund: ".($why !== '' ? $why : 'Verstoß gegen die Regeln')."\n\nWenn du das für einen Fehler hältst, antworte über die Adresse im Impressum:\n";
+  try { send_mail($u['email'], ($code === 'ad_fix' ? 'Bitte ändere deine Anzeige auf ' : 'Deine Anzeige wurde gelöscht auf ').cfg('site_name'), $m.cfg('site_url')); } catch (Throwable $e) { error_log('owner mail: '.$e->getMessage()); }
+}
 function ensure_trust(): void {
   static $done = false; if ($done) return; $done = true;
   foreach ([['users', 'trust'], ['ads', 'appr']] as [$t, $c]) {
@@ -345,6 +391,11 @@ function ensure_adphotos(): void {
     db()->exec("CREATE TABLE IF NOT EXISTS adphotos (id $pk, ad_id INT NOT NULL, pos INT NOT NULL DEFAULT 0, data $big NOT NULL, thumb $big NOT NULL, created INT NOT NULL".($my ? ', INDEX idx_adphotos_ad (ad_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ')'));
     if (!$my) db()->exec('CREATE INDEX IF NOT EXISTS idx_adphotos_ad ON adphotos (ad_id)');
   } catch (Throwable $e) { /* schon da */ }
+  // ok=0: neues Foto wartet auf Freigabe. snap: zuletzt gesehener Stand der Anzeige, chg: seitdem geaendert (Zeit)
+  foreach ([['adphotos','ok','INT NOT NULL DEFAULT 1'], ['ads','snap',$my ? 'MEDIUMTEXT NULL' : 'TEXT NULL'], ['ads','chg','INT NOT NULL DEFAULT 0'], ['ads','note',"VARCHAR(300) NOT NULL DEFAULT ''"], ['sysmsg','txt',"VARCHAR(300) NOT NULL DEFAULT ''"]] as [$t, $c, $d]) {
+    try { q("SELECT $c FROM $t LIMIT 1")->fetch(); }
+    catch (Throwable $e) { try { db()->exec("ALTER TABLE $t ADD COLUMN $c $d"); } catch (Throwable $e2) { /* schon da */ } }
+  }
 }
 function photo_thumb(string $jpeg): string {
   $im = @imagecreatefromstring($jpeg); if (!$im) return $jpeg;
@@ -379,10 +430,10 @@ function admin_flush(): void {
   if ($last > time() - 600) return;
   if (q("DELETE FROM meta WHERE k='apend'")->rowCount() < 1) return;   // ein anderer Aufruf schickt schon
   q("DELETE FROM meta WHERE k='amail'"); q("INSERT INTO meta (k,v) VALUES ('amail',?)", [(string)time()]);
-  $w = q("SELECT a.*, (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) AS np, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS nr FROM ads a WHERE a.status='hidden' OR (a.status='ok' AND a.id IN (SELECT ad_id FROM reports WHERE status='open')) ORDER BY a.id DESC LIMIT 100")->fetchAll();
+  $w = q("SELECT a.*, (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) AS np, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS nr FROM ads a WHERE (a.status='hidden' AND a.note='') OR (a.status='ok' AND (a.id IN (SELECT ad_id FROM reports WHERE status='open') OR a.id IN (SELECT ad_id FROM adphotos WHERE ok=0))) ORDER BY a.id DESC LIMIT 100")->fetchAll();
   if (!$w) return;
   $t = count($w)." Anzeige(n) warten auf dich:\n\n";
-  foreach (array_slice($w, 0, 15) as $a) $t .= '- '.$a['nick'].' ('.$a['cat'].', '.$a['city'].', '.(int)$a['np'].' Fotos'.((int)$a['nr'] ? ', '.(int)$a['nr'].'x GEMELDET' : '').(($pt = price_txt($a)) !== '' ? ', '.$pt : '').'): '.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 80)."\n";
+  foreach (array_slice($w, 0, 15) as $a) $t .= '- '.$a['nick'].' ('.$a['cat'].', '.$a['city'].', '.(int)$a['np'].' Fotos'.((int)$a['nr'] ? ', '.(int)$a['nr'].'x GEMELDET' : '').(($pt = price_txt($a)) !== '' ? ', '.$pt : '').'): '.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 80).(($ch = ad_changes($a)) && $ch[0] ? "\n   Geändert: ".trim(html_entity_decode(strip_tags(implode('; ', array_map(fn($x) => strpos($x, 'Text:') === 0 ? 'Text' : $x, $ch[0]))), ENT_QUOTES, 'UTF-8')) : '')."\n";
   $t .= "\nPrüfen: ".rtrim((string)cfg('site_url'), '/')."/api/admin.php\n";
   send_mail((string)cfg('admin_mail', 'kaischwarzkopf@gmail.com'), count($w).' zu prüfen auf '.cfg('site_name').' ('.date('H:i').')', $t);
 }

@@ -23,7 +23,25 @@ if ($act) {
   if ($act === 'hide') trust_reset($id);
   if ($act === 'trust' || $act === 'untrust') { ensure_trust(); q('UPDATE users SET trust=? WHERE id=(SELECT user_id FROM ads WHERE id=?)', [$act === 'trust' ? trust_n() : 0, $id]); }
   if ($act === 'hide') q("UPDATE ads SET status='hidden' WHERE id=?", [$id]);
-  if ($act === 'restore') { $was = q('SELECT user_id, status FROM ads WHERE id=?', [$id])->fetch(); if ($was && $was['status'] === 'hidden') trust_approved($id); if ($was && $was['status'] === 'hidden') q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$was['user_id'], 'ad_ok', $id, time()]); q("UPDATE ads SET status='ok' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
+  if ($act === 'restore') {
+    $was = q('SELECT user_id, status FROM ads WHERE id=?', [$id])->fetch(); $mx = (int)($_POST['maxp'] ?? 0);   // nur freigeben, was auf der Seite zu sehen war
+    $pn = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0 AND id<=?', [$id, $mx])->fetchColumn();
+    if ($was && ($was['status'] === 'hidden' || $pn)) {
+      trust_approved($id);
+      q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$was['user_id'], $was['status'] === 'hidden' ? 'ad_ok' : 'ad_ph', $id, time()]);
+    }
+    q('UPDATE adphotos SET ok=1 WHERE ad_id=? AND id<=?', [$id, $mx]); q("UPDATE ads SET status='ok', note='' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); snap_save($id);
+  }
+  if ($act === 'seen') snap_save($id);
+  $why = trim(preg_replace('/\s+/u', ' ', implode('. ', array_filter([(string)($_POST['why'] ?? ''), (string)($_POST['why2'] ?? '')]))));
+  $why = mb_substr($why, 0, 290);
+  if ($act === 'fix') {   // zurueckgeben: unsichtbar, Nutzer soll aendern
+    if ($why === '') $why = 'Bitte prüfe Text und Fotos deiner Anzeige.';
+    q("UPDATE ads SET status='hidden', note=? WHERE id=? AND status<>'del'", [$why, $id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]);
+    if (!q('SELECT snap FROM ads WHERE id=?', [$id])->fetchColumn()) snap_save($id);
+    tell_owner($id, 'ad_fix', $why);
+  }
+  if ($act === 'delete') tell_owner($id, 'ad_del', $why);
   if ($act === 'delphoto') q('DELETE FROM adphotos WHERE id=?', [(int)($_POST['pid'] ?? 0)]);
   if ($act === 'delete') { trust_reset($id); q('DELETE FROM adphotos WHERE ad_id=?', [$id]); q("UPDATE ads SET status='del' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
   if ($act === 'ban') {
@@ -52,16 +70,25 @@ $st = [
   'Neue Anzeigen (24 h)'=>q('SELECT COUNT(*) FROM ads WHERE created>?', [time()-86400])->fetchColumn(),
   'Neue Nutzer (24 h)'=>q('SELECT COUNT(*) FROM users WHERE created>?', [time()-86400])->fetchColumn(),
 ];
-$open = q("SELECT a.*, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS n FROM ads a WHERE a.id IN (SELECT ad_id FROM reports WHERE status='open') OR a.status='hidden' ORDER BY (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) > 0 DESC, a.id DESC LIMIT 100")->fetchAll();
+$open = q("SELECT a.*, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS n FROM ads a WHERE a.id IN (SELECT ad_id FROM reports WHERE status='open') OR (a.status='hidden' AND a.note='') OR (a.status='ok' AND a.id IN (SELECT ad_id FROM adphotos WHERE ok=0)) ORDER BY (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) > 0 DESC, a.id DESC LIMIT 100")->fetchAll();
 $new = q("SELECT * FROM ads WHERE status='ok' ORDER BY id DESC LIMIT 30")->fetchAll();
+$oid = array_column($open, 'id'); $chg = array_filter(q("SELECT * FROM ads WHERE status='ok' AND chg>0 ORDER BY chg DESC LIMIT 60")->fetchAll(), fn($a) => !in_array($a['id'], $oid));
+$ret = q("SELECT * FROM ads WHERE status='hidden' AND note<>'' ORDER BY id DESC LIMIT 50")->fetchAll();
+$whyf = '<div style="margin:6px 0"><select name=why style="padding:8px;max-width:100%"><option value="">Grund wählen …</option>'.implode('', array_map(fn($w) => '<option>'.$h($w).'</option>', WHY)).'</select> <input name=why2 maxlength=200 placeholder="oder eigener Text" style="padding:8px;width:230px;max-width:100%"></div><button name=do value=fix style="background:#e37400;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:600">✎ Zurückgeben, bitte ändern</button>';
+$diff = function($a) { $c = ad_changes($a); return $c && $c[0] ? '<div style="background:#fff4f4;border-left:4px solid #d00;padding:6px 10px;margin:8px 0"><b>Geändert:</b><br>'.implode('<br>', $c[0]).'</div>' : ''; };
+$maxp = fn($id) => '<input type=hidden name=maxp value="'.(int)q('SELECT MAX(id) FROM adphotos WHERE ad_id=?', [$id])->fetchColumn().'">';
 $tr = function($uid) { ensure_trust(); $u = q('SELECT verified, trust FROM users WHERE id=?', [$uid])->fetch(); if (!$u) return '';
   if (trusted((int)$uid)) return ' · <span style="color:#1e8e3e"><b>★ Vertraut</b></span> <button name=do value=untrust>Vertrauen entziehen</button>';
   return ' · <small>'.min((int)$u['trust'], trust_n()).' von '.trust_n().' freigegeben'.((int)$u['verified'] ? '' : ', E-Mail nicht bestätigt').'</small>'.((int)$u['verified'] ? ' <button name=do value=trust>Vertrauen</button>' : ''); };
-$pics = function($adId) use ($key, $h) {
-  $o = ''; foreach (q('SELECT id FROM adphotos WHERE ad_id=? ORDER BY pos, id', [$adId])->fetchAll(PDO::FETCH_COLUMN) as $pid) {
-    $o .= '<form method=post style="display:inline-block;margin:3px"><input type=hidden name=key value="'.$h($key).'"><input type=hidden name=pid value="'.(int)$pid.'"><a target=_blank href="admin.php?key='.urlencode($key).'&adphoto='.(int)$pid.'"><img src="admin.php?key='.urlencode($key).'&adphoto='.(int)$pid.'&t=1" style="height:110px;border-radius:6px;display:block"></a><button name=do value=delphoto>Foto löschen</button></form>';
+$pics = function($a) use ($key, $h) {
+  $adId = (int)$a['id']; $c = ad_changes($a); $n = ''; $o = ''; $no = 0;
+  foreach (q('SELECT id, ok FROM adphotos WHERE ad_id=? ORDER BY pos, id', [$adId])->fetchAll() as $i => $p) {
+    $pid = (int)$p['id']; $neu = $c && in_array($pid, $c[1], true); $u = 'admin.php?key='.urlencode($key).'&adphoto='.$pid;
+    $t = '<form method=post style="display:inline-block;margin:3px"><input type=hidden name=key value="'.$h($key).'"><input type=hidden name=pid value="'.$pid.'"><a target=_blank href="'.$u.'"><img src="'.$u.'&t=1" style="height:110px;border-radius:6px;display:block'.($neu ? ';outline:4px solid #d00' : '').'"></a>'.($neu ? '<b style="color:#d00">NEU</b> ' : '').($i === 0 ? '<small>Hauptfoto</small> ' : '').'<button name=do value=delphoto>Foto löschen</button></form>';
+    if ($c && $c[1] && !$neu) { $o .= $t; $no++; } else $n .= $t;
   }
-  return $o ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0">'.$o.'</div>' : '';
+  $w = '<div style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0">';
+  return ($n ? $w.$n.'</div>' : '').($o ? '<details><summary>'.$no.' Foto(s) unverändert</summary>'.$w.$o.'</div></details>' : '');
 };
 header('Content-Type: text/html; charset=utf-8');
 ?><!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Admin</title>
@@ -69,14 +96,23 @@ header('Content-Type: text/html; charset=utf-8');
 <body><h2>Admin</h2><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
 <h3>Zu prüfen (neue Fotos) / gemeldet</h3>
 <?php if (!$open) echo '<p>Nichts offen.</p>'; foreach ($open as $a): ?>
-<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · Status: <?=$h($a['status'])?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
-<?=$pics((int)$a['id'])?>
+<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · <?=$a['status'] === 'ok' ? '<b style="color:#1e8e3e">online</b>' : 'noch nicht sichtbar'?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
+<?=$diff($a)?><?=$pics($a)?>
 <?php foreach (q("SELECT reason, evidence FROM reports WHERE ad_id=? AND status='open'", [$a['id']])->fetchAll() as $r): ?>
 <br><small>Grund: <?=$h($r['reason'])?><?php if ($r['evidence']) echo '<br>Beleg: '.preg_replace_callback('/\[Foto #(\d+)\]/', fn($m) => '<a target=_blank href="admin.php?key='.urlencode($key).'&photo='.$m[1].'">[Foto #'.$m[1].']</a>', nl2br($h($r['evidence']))); ?></small><?php endforeach; ?>
 <form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><div style='margin:4px 0'>Verkäufer<?=$tr((int)$a['user_id'])?></div>
-<button name=do value=restore style="background:#1e8e3e;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600">✓ Erlauben</button><button name=do value=delete>Löschen</button>
+<?=$maxp((int)$a['id'])?><button name=do value=restore style="background:#1e8e3e;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600">✓ Erlauben</button><?=$whyf?><button name=do value=delete>Löschen</button>
 <button name=do value=ban onclick="return confirm('Den NUTZER 30 Tage sperren?')">Nutzer sperren (30 Tage)</button><label><input type=checkbox name=alle value=1> alle Anzeigen löschen</label> <label><input type=checkbox name=ip value=1> auch IP</label></form></div>
 <?php endforeach; ?>
+<?php if ($chg): ?><h3>Geändert, bereits online</h3><?php foreach ($chg as $a): ?>
+<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?> · <?=$h($a['city'])?> · <small><?=date('d.m. H:i', (int)$a['chg'])?></small><br><?=$h($a['text'])?>
+<?=$diff($a)?><?=$pics($a)?>
+<form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><button name=do value=seen style="background:#1e8e3e;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600">✓ In Ordnung</button><?=$whyf?><button name=do value=delete>Löschen</button></form></div>
+<?php endforeach; endif; ?>
+<?php if ($ret): ?><h3>Zurückgegeben, wartet auf den Nutzer</h3><?php foreach ($ret as $a): ?>
+<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?> · <?=$h($a['city'])?><br><?=$h($a['text'])?><br><b>Grund:</b> <?=$h($a['note'])?>
+<form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><?=$maxp((int)$a['id'])?><button name=do value=restore>Doch erlauben</button><button name=do value=delete>Löschen</button></form></div>
+<?php endforeach; endif; ?>
 <h3>Gesperrt</h3>
 <?php $bl = q('SELECT * FROM bans WHERE until>? ORDER BY id DESC LIMIT 50', [time()])->fetchAll(); if (!$bl) echo '<p>Niemand gesperrt.</p>'; foreach ($bl as $b): ?>
 <div class=c>Typ: <?=$h($b['type'])?> · bis <?=date('d.m.Y H:i', (int)$b['until'])?> · <?=$h($b['reason'])?>
@@ -85,6 +121,6 @@ header('Content-Type: text/html; charset=utf-8');
 <h3>Neueste Anzeigen</h3>
 <?php foreach ($new as $a): ?>
 <div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?><br><?=$h($a['text'])?>
-<?=$pics((int)$a['id'])?>
-<form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><div style='margin:4px 0'>Verkäufer<?=$tr((int)$a['user_id'])?></div><button name=do value=hide>Anzeige verstecken</button><button name=do value=delete>Anzeige löschen</button><button name=do value=ban onclick="return confirm('Den NUTZER 30 Tage sperren?')">Nutzer sperren</button><label><input type=checkbox name=alle value=1> alle Anzeigen löschen</label></form></div>
+<?=$diff($a)?><?=$pics($a)?>
+<form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><div style='margin:4px 0'>Verkäufer<?=$tr((int)$a['user_id'])?></div><?=$whyf?><button name=do value=delete>Löschen</button><button name=do value=ban onclick="return confirm('Den NUTZER 30 Tage sperren?')">Nutzer sperren</button><label><input type=checkbox name=alle value=1> alle Anzeigen löschen</label></form></div>
 <?php endforeach; ?></body>

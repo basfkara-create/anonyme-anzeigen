@@ -188,32 +188,49 @@ function act_post(): void {
   foreach ($newp as $p64) { rate('adphoto', 400, 3600); $full = photo_process($p64); $proc[] = [base64_encode($full), base64_encode(photo_thumb($full))]; }
   $pending = $proc && ($cat === ADULT_CAT || (cfg('photo_premod', true) && !trusted((int)$u['id'])));
   if ($old) {
+    $oid = (int)$old['id'];
+    if ($old['status'] === 'ok' && empty($old['snap'])) snap_save($oid);   // erster Vergleichsstand
     q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=?,sub=?,price=?,vb=? WHERE id=?',
-      [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$price,$vb,$old['id']]);
-    if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$old['id']]); else q('DELETE FROM adphotos WHERE ad_id=?', [$old['id']]);
-    save_photos((int)$old['id'], $proc, count($keep));
-    if ($pending) { q("UPDATE ads SET status='hidden' WHERE id=?", [$old['id']]); ping_safe(); }
-    out(['ok'=>true,'id'=>(int)$old['id'],'pending'=>(bool)$pending]);
+      [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$price,$vb,$oid]);
+    if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$oid]); else q('DELETE FROM adphotos WHERE ad_id=?', [$oid]);
+    photo_order($keep, save_photos($oid, $proc, count($keep), !$pending), (array)($b['order'] ?? []));
+    $now = q('SELECT * FROM ads WHERE id=?', [$oid])->fetch(); $ch = ad_changes($now);
+    q('UPDATE ads SET chg=? WHERE id=?', [$ch && $ch[0] ? time() : 0, $oid]);
+    if ($old['status'] === 'hidden') { q("UPDATE ads SET note='' WHERE id=?", [$oid]); $pending = true; }   // zurueckgegeben und korrigiert: wieder in die Warteschlange
+    if ($pending) ping_safe();   // war sie online, bleibt sie online, nur die neuen Fotos warten
+    out(['ok'=>true,'id'=>$oid,'pending'=>(bool)$pending,'online'=>$old['status'] === 'ok']);
   }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
   $today = q('SELECT COUNT(*) FROM ads WHERE user_id=? AND created>? AND status<>?', [$u['id'], time() - 86400, 'del'])->fetchColumn();
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
   q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags,sub,price,vb) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)',
     [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub,$price,$vb]);
-  $newId = lastid(); save_photos($newId, $proc, 0); if ($pending) ping_safe();
+  $newId = lastid(); photo_order([], save_photos($newId, $proc, 0, !$pending), (array)($b['order'] ?? [])); if ($pending) ping_safe();
   out(['ok'=>true,'id'=>$newId,'pending'=>(bool)$pending]);
 }
 
-function save_photos(int $adId, array $proc, int $start): void {
-  $i = $start;
-  foreach ($proc as $p) { q('INSERT INTO adphotos (ad_id,pos,data,thumb,created) VALUES (?,?,?,?,?)', [$adId, $i++, $p[0], $p[1], time()]); }
+/** Reihenfolge vom Nutzer: Zahlen = vorhandene Fotos, n0, n1 ... = neue. Das erste ist das Hauptfoto. */
+function photo_order(array $keep, array $new, array $order): void {
+  $ids = [];
+  foreach ($order as $o) {
+    $o = (string)(is_scalar($o) ? $o : '');
+    if (preg_match('/^n(\d{1,2})$/', $o, $m)) { if (isset($new[(int)$m[1]])) $ids[] = $new[(int)$m[1]]; }
+    elseif (in_array((int)$o, $keep, true)) $ids[] = (int)$o;
+  }
+  $ids = array_values(array_unique(array_merge($ids, $keep, $new)));
+  foreach ($ids as $i => $id) q('UPDATE adphotos SET pos=? WHERE id=?', [$i, $id]);
+}
+function save_photos(int $adId, array $proc, int $start, bool $ok = false): array {
+  $i = $start; $ids = [];
+  foreach ($proc as $p) { q('INSERT INTO adphotos (ad_id,pos,data,thumb,created,ok) VALUES (?,?,?,?,?,?)', [$adId, $i++, $p[0], $p[1], time(), $ok ? 1 : 0]); $ids[] = (int)lastid(); }
+  return $ids;
 }
 function act_adimg(): void {
   ensure_adphotos();
-  $p = q('SELECT p.data, p.thumb, a.status, a.expires, a.cat, a.user_id FROM adphotos p JOIN ads a ON a.id=p.ad_id WHERE p.id=?', [(int)($_GET['id'] ?? 0)])->fetch();
+  $p = q('SELECT p.ok, p.data, p.thumb, a.status, a.expires, a.cat, a.user_id FROM adphotos p JOIN ads a ON a.id=p.ad_id WHERE p.id=?', [(int)($_GET['id'] ?? 0)])->fetch();
   if (!$p) { http_response_code(404); exit; }
   $u = user(false); $mine = $u && (int)$u['id'] === (int)$p['user_id'];
-  $live = $p['status'] === 'ok' && (int)$p['expires'] > time();
+  $live = (int)$p['ok'] === 1 && $p['status'] === 'ok' && (int)$p['expires'] > time();
   if (!$mine && (!$live || ($p['cat'] === ADULT_CAT && !adult_ok()))) { http_response_code(404); exit; }
   header('Content-Type: image/jpeg'); header('X-Content-Type-Options: nosniff');
   header('Cache-Control: private, max-age=3600');
@@ -320,9 +337,10 @@ function act_threads(): void {
       'last'=>$last ? mb_substr($last['text'], 0, 80) : '','photo'=>$last && $last['photo_id'] !== null,'mine_last'=>$last && (int)$last['sender_id'] === $uid,
       't'=>(int)$r['last_msg'],'role'=>$isB ? 'buyer' : 'seller','unread'=>$unread,'gone'=>(bool)($isB ? (int)$r['del_s'] : (int)$r['del_b'])];
   }
-  $sys = q('SELECT id, code, ref, created, seen FROM sysmsg WHERE user_id=? ORDER BY id DESC LIMIT 30', [$uid])->fetchAll();
+  ensure_adphotos();
+  $sys = q('SELECT id, code, ref, created, seen, txt FROM sysmsg WHERE user_id=? ORDER BY id DESC LIMIT 30', [$uid])->fetchAll();
   $su = 0; foreach ($sys as $s) if (!(int)$s['seen']) $su++;
-  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'ref'=>(int)$s['ref'],'title'=>strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : '','t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
+  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'txt'=>$s['txt'],'ref'=>(int)$s['ref'],'title'=>strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : '','t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
        'unread'=>$tot + $su,'unread_chat'=>$tot,'unread_sys'=>$su]);
 }
 function act_thread(): void {
