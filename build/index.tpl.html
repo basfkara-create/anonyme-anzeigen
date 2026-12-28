@@ -43,6 +43,7 @@ select,button,input,textarea{font:inherit}
 .notice{margin:10px 14px 0;background:#fff7e6;border:1px solid #f1d9a6;color:#7a4b00;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.35}
 main{padding:10px 14px}
 .cntr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.cntr .count{margin:0 2px}.cntr select{flex:none;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:13px;padding:6px 10px;max-width:170px}
+.pgn{display:flex;justify-content:center;gap:4px;margin:14px 0 10px}.pgn button{flex:1 1 0;min-width:0;max-width:44px;height:42px;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}.pgn button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}.pgb{display:flex;gap:10px;margin-bottom:12px}.pgb .btn{flex:1}.pgb .btn:disabled{opacity:.35}
 .count{font-size:13px;color:var(--mute);margin:4px 2px 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
 .row{display:flex;gap:10px}
@@ -214,6 +215,7 @@ textarea.in{min-height:96px;resize:vertical}
       <div class="filters" id="filters"></div>
       <div class="cntr"><div class="count" id="count"></div><select id="sort" onchange="store('sort',this.value);loadList()"></select></div>
       <div id="list"></div>
+      <div id="pager"></div>
     </main>
   </div>
 
@@ -638,6 +640,16 @@ function exampleCards(){
     return '<div class="card exm"><div class="row"><div class="av" style="background:#4f46e5">T</div><div class="meta"><div class="name">'+esc(t('ex_nick'))+'</div><div class="sub">'+esc(t('ex_label'))+'</div></div></div><div class="txt">'+esc(t(EXKEY[c])).replace(/\n/g,'<br>')+'</div><div class="tags"><span class="tag ex">'+esc(t('ex_label'))+'</span><span class="tag">'+esc(t(CATKEY[c]))+'</span>'+tg+fin+'</div><div class="hint">'+esc(t('ex_hint'))+'</div></div>';
   }).join('');
 }
+/* Seiten: immer 9 Zahlen ohne Luecken-Punkte: die erste, die letzte und mindestens 3 vor und 3 zurueck */
+var PAGE=1,PH=[],PKEY='',PSCR=false;
+function pageNums(p,n){
+  var r=[],i;if(n<=9){for(i=1;i<=n;i++)r.push(i);return r}
+  var lo=Math.max(2,Math.min(p-3,n-7));r.push(1);for(i=lo;i<lo+7;i++)r.push(i);r.push(n);return r;
+}
+function goPage(n,back){if(n===PAGE)return;if(!back)PH.push(PAGE);PAGE=n;PSCR=true;loadList();navSync()}
+function renderPager(n){
+  $('pager').innerHTML=n<2?'':'<div class="pgn">'+pageNums(PAGE,n).map(function(i){return '<button'+(i===PAGE?' class="on" aria-current="page"':'')+' onclick="goPage('+i+')">'+i+'</button>'}).join('')+'</div><div class="pgb"><button class="btn ghost"'+(PAGE<2?' disabled':'')+' onclick="goPage('+(PAGE-1)+')">‹ '+esc(t('pg_prev'))+'</button><button class="btn ghost"'+(PAGE>=n?' disabled':'')+' onclick="goPage('+(PAGE+1)+')">'+esc(t('pg_next'))+' ›</button></div>';
+}
 var listSeq=0;
 function loadList(){
   var city=$('region').value||'Berlin',rad=$('radius').value;
@@ -650,15 +662,18 @@ function loadList(){
   else if(kind)qs+='&kind='+kind;
   if(SUBS[tab]&&fSub)qs+='&sub='+fSub;
   if(qtxt)qs+='&q='+encodeURIComponent(qtxt);
+  if(qs!==PKEY){PKEY=qs;PAGE=1;PH=[];navSync()}   /* anderer Filter: wieder von vorn */
+  if(PAGE>1)qs+='&page='+PAGE;
   var my=++listSeq;
   api('list',null,qs).then(function(r){
     if(my!==listSeq)return;
     if(r.need_adult||(r.error&&r.error===t('e_needadult'))){adult=false;fillYears();openO('o-age');$('count').textContent='';return}
-    if(!r.ok){$('count').textContent='';$('list').innerHTML='<div class="empty">'+esc(r.error)+'</div>';return}
-    adult=!!r.adult;ADS=r.ads;
+    if(!r.ok){$('count').textContent='';$('list').innerHTML='<div class="empty">'+esc(r.error)+'</div>';renderPager(0);return}
+    adult=!!r.adult;ADS=r.ads;PAGE=r.page;
     var rt=r.radius>=1000?t('r_all'):t('r_km',r.radius);
-    $('count').textContent=t('cnt',ADS.length,city,rt)+(r.widened?' ('+t('r_auto')+')':'');
-    $('list').innerHTML=ADS.length?ADS.map(function(a){return card(a,false,a.mine)}).join('')+(tab?exampleCards():''):exampleCards()+'<div class="empty">'+t('empty')+'</div>';
+    $('count').textContent=t('cnt',r.pages>1?t('pg_of',(r.page-1)*r.per+1,(r.page-1)*r.per+ADS.length,r.total):r.total,city,rt)+(r.widened?' ('+t('r_auto')+')':'');
+    $('list').innerHTML=ADS.length?ADS.map(function(a){return card(a,false,a.mine)}).join('')+(tab&&r.page===r.pages?exampleCards():''):exampleCards()+'<div class="empty">'+t('empty')+'</div>';
+    renderPager(r.pages);if(PSCR){PSCR=false;var y=$('count').parentNode.getBoundingClientRect().top+window.scrollY-10;window.scrollTo({top:Math.max(0,y),behavior:'instant'})}
   });
 }
 function go(p){
@@ -1019,7 +1034,7 @@ function publish(){
     if(!draft.edit&&draft.cat!==ADULT)store('nick',draft.keep?draft.nick:'');
     closeO('o-post');setRegion(draft.city);
     tab=draft.cat===ADULT?ADULT:'';kind='';fSub='';
-    renderTabs();loadList();loadMe();
+    PKEY='';renderTabs();loadList();loadMe();
     if(!draft.edit)pushAsk();
     toast(r.check?t('pend_txt'):r.pending?t(r.online?'ph_pend_e':'ph_pending'):(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail'))));
   });
@@ -1294,6 +1309,7 @@ window.addEventListener('resize',topSync);
 var navWait=false,navT=null;
 function navLayers(){
   var on=function(i){var e=$(i);return e&&e.classList.contains('on')},l=[];
+  if(PH.length)l.push(function(){goPage(PH.pop()||1,true)});
   if(!on('p-feed'))l.push(function(){go('feed')});
   if(on('o-ad'))l.push(function(){closeO('o-ad')});
   if(on('o-thread'))l.push(closeThread);

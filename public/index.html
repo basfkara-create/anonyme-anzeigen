@@ -43,6 +43,7 @@ select,button,input,textarea{font:inherit}
 .notice{margin:10px 14px 0;background:#fff7e6;border:1px solid #f1d9a6;color:#7a4b00;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.35}
 main{padding:10px 14px}
 .cntr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.cntr .count{margin:0 2px}.cntr select{flex:none;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:13px;padding:6px 10px;max-width:170px}
+.pgn{display:flex;justify-content:center;gap:4px;margin:14px 0 10px}.pgn button{flex:1 1 0;min-width:0;max-width:44px;height:42px;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}.pgn button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}.pgb{display:flex;gap:10px;margin-bottom:12px}.pgb .btn{flex:1}.pgb .btn:disabled{opacity:.35}
 .count{font-size:13px;color:var(--mute);margin:4px 2px 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
 .row{display:flex;gap:10px}
@@ -214,6 +215,7 @@ textarea.in{min-height:96px;resize:vertical}
       <div class="filters" id="filters"></div>
       <div class="cntr"><div class="count" id="count"></div><select id="sort" onchange="store('sort',this.value);loadList()"></select></div>
       <div id="list"></div>
+      <div id="pager"></div>
     </main>
   </div>
 
@@ -331,7 +333,7 @@ g_m:'Mann',g_w:'Frau',g_d:'Divers',s_m:'Mann',s_w:'Frau',s_d:'Divers',s_alle:'eg
 age_t:'Nur für Erwachsene',age_l:'Dieser Bereich ist ab 18 Jahren. Du gibst nur dein Geburtsjahr an, mehr brauchen wir nicht.',age_y:'Geburtsjahr',age_pick:'Jahr wählen',
 age_c:'Ich bestätige, dass ich mindestens 18 Jahre alt bin.',age_n:'Das ist eine Selbstauskunft. Konten von Minderjährigen werden bei Meldung sofort gesperrt.',
 cancel:'Abbrechen',next:'Weiter',back:'Zurück',age_need:'Bitte Geburtsjahr wählen und bestätigen',
-my_ads:'Meine Anzeigen',own_tag:'Deine Anzeige',so_l:'Sortierung',so_new:'Neueste zuerst',so_near:'In der Nähe zuerst',so_cheap:'Günstigste zuerst',ago_now:'gerade eben',ago_m:'vor {0} Min.',ago_h:'vor {0} Std.',ago_y:'gestern',ago_d:'vor {0} Tagen',ago_left:'noch {0}',ago_at:'Eingestellt am {0}',ago_re:'verlängert am {0}',dl_1:'1 Verkauf',dl_n:'{0} Verkäufe',dl_mail:'E-Mail bestätigt',dl_since:'dabei seit {0}',dl_up:'Ja, alles gut',dl_down:'Nein',dl_none:'Ich habe nichts gekauft',dl_ask:'Hat beim Kauf alles geklappt?',dl_ok:'Danke, deine Stimme ist gespeichert.',dl_ok0:'Danke, das zählt dann nicht.',dl_sent:'Der Käufer wird jetzt gefragt, ob alles geklappt hat.',dl_dup:'Dieser Kontakt wurde schon einmal gefragt.',dl_t:'Verkauft?',dl_l:'Tippe an, wer gekauft hat. Bestätigt der Käufer, sehen andere die Zahl deiner Verkäufe. Die Anzeige wird danach gelöscht.',dl_only:'Nur löschen',dl_m:'Verkauft an diesen Kontakt',dl_mq:'Verkauft an diesen Kontakt? Er wird gefragt, ob alles geklappt hat.',ec_1:'Echt, bestätigt von 1 Person',ec_n:'Echt, bestätigt von {0} Personen',ec_m:'Person ist echt',ec_q:'Bestätigst du, dass diese Person echt ist? Öffentlich sichtbar wird nur eine Zahl, nicht dein Name.',ec_opt:'Andere dürfen bestätigen, dass ich echt bin. Die Zahl der Bestätigungen wird öffentlich angezeigt. Ich willige ein und kann das jederzeit abschalten.',fav:'Beobachten',fav_on:'Gemerkt. Du findest sie im Profil.',fav_off:'Nicht mehr gemerkt',fav_t:'Beobachtet',st_v:'{0}-mal angesehen',st_f:'{0} beobachten',st_n:'(+{0} in 24 Std.)',none_ads:'Du hast noch keine Anzeige aufgegeben.',imp:'Wichtig',
+my_ads:'Meine Anzeigen',pg_prev:'Zurück',pg_next:'Weiter',pg_of:'{0}–{1} von {2}',own_tag:'Deine Anzeige',so_l:'Sortierung',so_new:'Neueste zuerst',so_near:'In der Nähe zuerst',so_cheap:'Günstigste zuerst',ago_now:'gerade eben',ago_m:'vor {0} Min.',ago_h:'vor {0} Std.',ago_y:'gestern',ago_d:'vor {0} Tagen',ago_left:'noch {0}',ago_at:'Eingestellt am {0}',ago_re:'verlängert am {0}',dl_1:'1 Verkauf',dl_n:'{0} Verkäufe',dl_mail:'E-Mail bestätigt',dl_since:'dabei seit {0}',dl_up:'Ja, alles gut',dl_down:'Nein',dl_none:'Ich habe nichts gekauft',dl_ask:'Hat beim Kauf alles geklappt?',dl_ok:'Danke, deine Stimme ist gespeichert.',dl_ok0:'Danke, das zählt dann nicht.',dl_sent:'Der Käufer wird jetzt gefragt, ob alles geklappt hat.',dl_dup:'Dieser Kontakt wurde schon einmal gefragt.',dl_t:'Verkauft?',dl_l:'Tippe an, wer gekauft hat. Bestätigt der Käufer, sehen andere die Zahl deiner Verkäufe. Die Anzeige wird danach gelöscht.',dl_only:'Nur löschen',dl_m:'Verkauft an diesen Kontakt',dl_mq:'Verkauft an diesen Kontakt? Er wird gefragt, ob alles geklappt hat.',ec_1:'Echt, bestätigt von 1 Person',ec_n:'Echt, bestätigt von {0} Personen',ec_m:'Person ist echt',ec_q:'Bestätigst du, dass diese Person echt ist? Öffentlich sichtbar wird nur eine Zahl, nicht dein Name.',ec_opt:'Andere dürfen bestätigen, dass ich echt bin. Die Zahl der Bestätigungen wird öffentlich angezeigt. Ich willige ein und kann das jederzeit abschalten.',fav:'Beobachten',fav_on:'Gemerkt. Du findest sie im Profil.',fav_off:'Nicht mehr gemerkt',fav_t:'Beobachtet',st_v:'{0}-mal angesehen',st_f:'{0} beobachten',st_n:'(+{0} in 24 Std.)',none_ads:'Du hast noch keine Anzeige aufgegeben.',imp:'Wichtig',
 imp_t:'Ohne E-Mail erkennt dich die Seite nur an diesem Browser. Leerst du ihn, sind deine Anzeigen und Chats nicht mehr erreichbar.',
 status:'Status:',anon:'Anonym',verified_s:'Verifiziert ({0})',ver_ok:'Anmeldung auf jedem Gerät möglich. Bis 30 Tage Laufzeit, bis zu 50 Anzeigen pro Tag, Benachrichtigung per E-Mail.',
 login_hint:'Schon ein Konto? Mit deiner E-Mail anmelden, ohne Passwort.',login_btn:'Code zum Anmelden senden',login_sent:'Wenn zu dieser Adresse ein Konto besteht, haben wir einen Code geschickt. Schau auch im Spam-Ordner nach.',login_go:'Anmelden',login_ok:'Angemeldet. Deine Anzeigen und Chats sind wieder da.',logout:'Abmelden',logout_ok:'Abgemeldet.',e_email_taken:'Diese E-Mail gehört schon zu einem Konto. Bitte unter „Anmelden“ einloggen.',ver_why:'Optional: Bestätige deine E-Mail, damit deine Anzeigen und Chats nicht verloren gehen. Schon einmal bestätigt? Gleiche Adresse eingeben, dann ist alles wieder da. Deine Adresse sieht niemand.',
@@ -395,7 +397,7 @@ g_m:'Чоловік',g_w:'Жінка',g_d:'Інше',s_m:'чоловіка',s_w:
 age_t:'Лише для дорослих',age_l:'Цей розділ — з 18 років. Ти вказуєш лише рік народження, більше нічого не потрібно.',age_y:'Рік народження',age_pick:'Обери рік',
 age_c:'Підтверджую, що мені щонайменше 18 років.',age_n:'Це самостійна заява. Облікові записи неповнолітніх блокуються одразу після скарги.',
 cancel:'Скасувати',next:'Далі',back:'Назад',age_need:'Обери рік народження й підтверди',
-my_ads:'Мої оголошення',own_tag:'Твоє оголошення',so_l:'Сортування',so_new:'Спочатку нові',so_near:'Спочатку близькі',so_cheap:'Спочатку дешеві',ago_now:'щойно',ago_m:'{0} хв тому',ago_h:'{0} год тому',ago_y:'вчора',ago_d:'{0} дн. тому',ago_left:'ще {0}',ago_at:'Розміщено {0}',ago_re:'продовжено {0}',dl_1:'1 продаж',dl_n:'Продажів: {0}',dl_mail:'E-mail підтверджено',dl_since:'з нами від: {0}',dl_up:'Так, усе добре',dl_down:'Ні',dl_none:'Я нічого не купував(ла)',dl_ask:'Покупка пройшла добре?',dl_ok:'Дякуємо, твій голос збережено.',dl_ok0:'Дякуємо, це не зарахується.',dl_sent:'Покупця зараз запитають, чи все пройшло добре.',dl_dup:'Цей контакт уже запитували.',dl_t:'Продано?',dl_l:'Обери, хто купив. Якщо покупець підтвердить, інші побачать кількість твоїх продажів. Після цього оголошення буде видалено.',dl_only:'Лише видалити',dl_m:'Продано цьому контакту',dl_mq:'Продано цьому контакту? Його запитають, чи все пройшло добре.',ec_1:'Справжня людина, підтвердила 1 особа',ec_n:'Справжня людина, підтвердили: {0}',ec_m:'Людина справжня',ec_q:'Підтверджуєш, що ця людина справжня? Публічно видно лише число, без твого імені.',ec_opt:'Інші можуть підтверджувати, що я справжня людина. Кількість підтверджень видно всім. Я погоджуюсь і можу вимкнути це будь-коли.',fav:'Стежити',fav_on:'Збережено. Знайдеш у профілі.',fav_off:'Більше не стежиш',fav_t:'Збережені',st_v:'Переглядів: {0}',st_f:'Стежать: {0}',st_n:'(+{0} за 24 год)',none_ads:'Ти ще не подав(ла) жодного оголошення.',imp:'Важливо',
+my_ads:'Мої оголошення',pg_prev:'Назад',pg_next:'Далі',pg_of:'{0}–{1} з {2}',own_tag:'Твоє оголошення',so_l:'Сортування',so_new:'Спочатку нові',so_near:'Спочатку близькі',so_cheap:'Спочатку дешеві',ago_now:'щойно',ago_m:'{0} хв тому',ago_h:'{0} год тому',ago_y:'вчора',ago_d:'{0} дн. тому',ago_left:'ще {0}',ago_at:'Розміщено {0}',ago_re:'продовжено {0}',dl_1:'1 продаж',dl_n:'Продажів: {0}',dl_mail:'E-mail підтверджено',dl_since:'з нами від: {0}',dl_up:'Так, усе добре',dl_down:'Ні',dl_none:'Я нічого не купував(ла)',dl_ask:'Покупка пройшла добре?',dl_ok:'Дякуємо, твій голос збережено.',dl_ok0:'Дякуємо, це не зарахується.',dl_sent:'Покупця зараз запитають, чи все пройшло добре.',dl_dup:'Цей контакт уже запитували.',dl_t:'Продано?',dl_l:'Обери, хто купив. Якщо покупець підтвердить, інші побачать кількість твоїх продажів. Після цього оголошення буде видалено.',dl_only:'Лише видалити',dl_m:'Продано цьому контакту',dl_mq:'Продано цьому контакту? Його запитають, чи все пройшло добре.',ec_1:'Справжня людина, підтвердила 1 особа',ec_n:'Справжня людина, підтвердили: {0}',ec_m:'Людина справжня',ec_q:'Підтверджуєш, що ця людина справжня? Публічно видно лише число, без твого імені.',ec_opt:'Інші можуть підтверджувати, що я справжня людина. Кількість підтверджень видно всім. Я погоджуюсь і можу вимкнути це будь-коли.',fav:'Стежити',fav_on:'Збережено. Знайдеш у профілі.',fav_off:'Більше не стежиш',fav_t:'Збережені',st_v:'Переглядів: {0}',st_f:'Стежать: {0}',st_n:'(+{0} за 24 год)',none_ads:'Ти ще не подав(ла) жодного оголошення.',imp:'Важливо',
 imp_t:'Без e-mail сайт впізнає тебе лише в цьому браузері. Якщо його очистити, оголошення й чати стануть недоступні.',
 status:'Статус:',anon:'Анонімно',verified_s:'Верифіковано ({0})',ver_ok:'Можна увійти з будь-якого пристрою. До 30 днів, до 50 оголошень на день, сповіщення на e-mail.',
 login_hint:'Уже є акаунт? Увійди за e-mail, без пароля.',login_btn:'Надіслати код для входу',login_sent:'Якщо для цієї адреси є акаунт, ми надіслали код. Перевір і папку «Спам».',login_go:'Увійти',login_ok:'Вхід виконано. Твої оголошення й чати на місці.',logout:'Вийти',logout_ok:'Ти вийшов.',e_email_taken:'Цей e-mail уже привʼязано до акаунта. Увійди через «Увійти».',ver_why:'Необов’язково: підтвердь e-mail, щоб не втратити оголошення й чати. Уже підтверджував? Введи ту саму адресу, і все повернеться. Твоєї адреси ніхто не бачить.',
@@ -459,7 +461,7 @@ g_m:'Мужчина',g_w:'Женщина',g_d:'Другое',s_m:'мужчину
 age_t:'Только для взрослых',age_l:'Этот раздел с 18 лет. Ты указываешь только год рождения, больше ничего не нужно.',age_y:'Год рождения',age_pick:'Выбери год',
 age_c:'Подтверждаю, что мне не меньше 18 лет.',age_n:'Это самостоятельное заявление. Аккаунты несовершеннолетних блокируются сразу после жалобы.',
 cancel:'Отмена',next:'Дальше',back:'Назад',age_need:'Выбери год рождения и подтверди',
-my_ads:'Мои объявления',own_tag:'Твоё объявление',so_l:'Сортировка',so_new:'Сначала новые',so_near:'Сначала ближние',so_cheap:'Сначала дешёвые',ago_now:'только что',ago_m:'{0} мин назад',ago_h:'{0} ч назад',ago_y:'вчера',ago_d:'{0} дн. назад',ago_left:'ещё {0}',ago_at:'Размещено {0}',ago_re:'продлено {0}',dl_1:'1 продажа',dl_n:'Продаж: {0}',dl_mail:'E-mail подтверждён',dl_since:'на сайте с: {0}',dl_up:'Да, всё хорошо',dl_down:'Нет',dl_none:'Я ничего не покупал(а)',dl_ask:'Покупка прошла хорошо?',dl_ok:'Спасибо, твой голос сохранён.',dl_ok0:'Спасибо, это не засчитается.',dl_sent:'Покупателя сейчас спросят, всё ли прошло хорошо.',dl_dup:'Этот контакт уже спрашивали.',dl_t:'Продано?',dl_l:'Выбери, кто купил. Если покупатель подтвердит, другие увидят число твоих продаж. После этого объявление будет удалено.',dl_only:'Только удалить',dl_m:'Продано этому контакту',dl_mq:'Продано этому контакту? Его спросят, всё ли прошло хорошо.',ec_1:'Настоящий человек, подтвердил 1',ec_n:'Настоящий человек, подтвердили: {0}',ec_m:'Человек настоящий',ec_q:'Подтверждаешь, что этот человек настоящий? Публично видно только число, без твоего имени.',ec_opt:'Другие могут подтверждать, что я настоящий человек. Число подтверждений видно всем. Я согласен(на) и могу отключить это в любой момент.',fav:'Следить',fav_on:'Сохранено. Найдёшь в профиле.',fav_off:'Больше не следишь',fav_t:'Сохранённые',st_v:'Просмотров: {0}',st_f:'Следят: {0}',st_n:'(+{0} за 24 ч)',none_ads:'Ты ещё не подавал(а) объявлений.',imp:'Важно',
+my_ads:'Мои объявления',pg_prev:'Назад',pg_next:'Дальше',pg_of:'{0}–{1} из {2}',own_tag:'Твоё объявление',so_l:'Сортировка',so_new:'Сначала новые',so_near:'Сначала ближние',so_cheap:'Сначала дешёвые',ago_now:'только что',ago_m:'{0} мин назад',ago_h:'{0} ч назад',ago_y:'вчера',ago_d:'{0} дн. назад',ago_left:'ещё {0}',ago_at:'Размещено {0}',ago_re:'продлено {0}',dl_1:'1 продажа',dl_n:'Продаж: {0}',dl_mail:'E-mail подтверждён',dl_since:'на сайте с: {0}',dl_up:'Да, всё хорошо',dl_down:'Нет',dl_none:'Я ничего не покупал(а)',dl_ask:'Покупка прошла хорошо?',dl_ok:'Спасибо, твой голос сохранён.',dl_ok0:'Спасибо, это не засчитается.',dl_sent:'Покупателя сейчас спросят, всё ли прошло хорошо.',dl_dup:'Этот контакт уже спрашивали.',dl_t:'Продано?',dl_l:'Выбери, кто купил. Если покупатель подтвердит, другие увидят число твоих продаж. После этого объявление будет удалено.',dl_only:'Только удалить',dl_m:'Продано этому контакту',dl_mq:'Продано этому контакту? Его спросят, всё ли прошло хорошо.',ec_1:'Настоящий человек, подтвердил 1',ec_n:'Настоящий человек, подтвердили: {0}',ec_m:'Человек настоящий',ec_q:'Подтверждаешь, что этот человек настоящий? Публично видно только число, без твоего имени.',ec_opt:'Другие могут подтверждать, что я настоящий человек. Число подтверждений видно всем. Я согласен(на) и могу отключить это в любой момент.',fav:'Следить',fav_on:'Сохранено. Найдёшь в профиле.',fav_off:'Больше не следишь',fav_t:'Сохранённые',st_v:'Просмотров: {0}',st_f:'Следят: {0}',st_n:'(+{0} за 24 ч)',none_ads:'Ты ещё не подавал(а) объявлений.',imp:'Важно',
 imp_t:'Без e-mail сайт узнаёт тебя только в этом браузере. Если очистить его, объявления и чаты станут недоступны.',
 status:'Статус:',anon:'Анонимно',verified_s:'Верифицирован ({0})',ver_ok:'Можно войти с любого устройства. До 30 дней, до 50 объявлений в день, уведомления на e-mail.',
 login_hint:'Уже есть аккаунт? Войди по e-mail, без пароля.',login_btn:'Отправить код для входа',login_sent:'Если для этого адреса есть аккаунт, мы отправили код. Загляни и в папку «Спам».',login_go:'Войти',login_ok:'Вход выполнен. Твои объявления и чаты на месте.',logout:'Выйти',logout_ok:'Ты вышел.',e_email_taken:'Этот e-mail уже привязан к аккаунту. Войди через «Войти».',ver_why:'Необязательно: подтверди e-mail, чтобы не потерять объявления и чаты. Уже подтверждал? Введи тот же адрес, и всё вернётся. Твой адрес никто не видит.',
@@ -832,6 +834,16 @@ function exampleCards(){
     return '<div class="card exm"><div class="row"><div class="av" style="background:#4f46e5">T</div><div class="meta"><div class="name">'+esc(t('ex_nick'))+'</div><div class="sub">'+esc(t('ex_label'))+'</div></div></div><div class="txt">'+esc(t(EXKEY[c])).replace(/\n/g,'<br>')+'</div><div class="tags"><span class="tag ex">'+esc(t('ex_label'))+'</span><span class="tag">'+esc(t(CATKEY[c]))+'</span>'+tg+fin+'</div><div class="hint">'+esc(t('ex_hint'))+'</div></div>';
   }).join('');
 }
+/* Seiten: immer 9 Zahlen ohne Luecken-Punkte: die erste, die letzte und mindestens 3 vor und 3 zurueck */
+var PAGE=1,PH=[],PKEY='',PSCR=false;
+function pageNums(p,n){
+  var r=[],i;if(n<=9){for(i=1;i<=n;i++)r.push(i);return r}
+  var lo=Math.max(2,Math.min(p-3,n-7));r.push(1);for(i=lo;i<lo+7;i++)r.push(i);r.push(n);return r;
+}
+function goPage(n,back){if(n===PAGE)return;if(!back)PH.push(PAGE);PAGE=n;PSCR=true;loadList();navSync()}
+function renderPager(n){
+  $('pager').innerHTML=n<2?'':'<div class="pgn">'+pageNums(PAGE,n).map(function(i){return '<button'+(i===PAGE?' class="on" aria-current="page"':'')+' onclick="goPage('+i+')">'+i+'</button>'}).join('')+'</div><div class="pgb"><button class="btn ghost"'+(PAGE<2?' disabled':'')+' onclick="goPage('+(PAGE-1)+')">‹ '+esc(t('pg_prev'))+'</button><button class="btn ghost"'+(PAGE>=n?' disabled':'')+' onclick="goPage('+(PAGE+1)+')">'+esc(t('pg_next'))+' ›</button></div>';
+}
 var listSeq=0;
 function loadList(){
   var city=$('region').value||'Berlin',rad=$('radius').value;
@@ -844,15 +856,18 @@ function loadList(){
   else if(kind)qs+='&kind='+kind;
   if(SUBS[tab]&&fSub)qs+='&sub='+fSub;
   if(qtxt)qs+='&q='+encodeURIComponent(qtxt);
+  if(qs!==PKEY){PKEY=qs;PAGE=1;PH=[];navSync()}   /* anderer Filter: wieder von vorn */
+  if(PAGE>1)qs+='&page='+PAGE;
   var my=++listSeq;
   api('list',null,qs).then(function(r){
     if(my!==listSeq)return;
     if(r.need_adult||(r.error&&r.error===t('e_needadult'))){adult=false;fillYears();openO('o-age');$('count').textContent='';return}
-    if(!r.ok){$('count').textContent='';$('list').innerHTML='<div class="empty">'+esc(r.error)+'</div>';return}
-    adult=!!r.adult;ADS=r.ads;
+    if(!r.ok){$('count').textContent='';$('list').innerHTML='<div class="empty">'+esc(r.error)+'</div>';renderPager(0);return}
+    adult=!!r.adult;ADS=r.ads;PAGE=r.page;
     var rt=r.radius>=1000?t('r_all'):t('r_km',r.radius);
-    $('count').textContent=t('cnt',ADS.length,city,rt)+(r.widened?' ('+t('r_auto')+')':'');
-    $('list').innerHTML=ADS.length?ADS.map(function(a){return card(a,false,a.mine)}).join('')+(tab?exampleCards():''):exampleCards()+'<div class="empty">'+t('empty')+'</div>';
+    $('count').textContent=t('cnt',r.pages>1?t('pg_of',(r.page-1)*r.per+1,(r.page-1)*r.per+ADS.length,r.total):r.total,city,rt)+(r.widened?' ('+t('r_auto')+')':'');
+    $('list').innerHTML=ADS.length?ADS.map(function(a){return card(a,false,a.mine)}).join('')+(tab&&r.page===r.pages?exampleCards():''):exampleCards()+'<div class="empty">'+t('empty')+'</div>';
+    renderPager(r.pages);if(PSCR){PSCR=false;var y=$('count').parentNode.getBoundingClientRect().top+window.scrollY-10;window.scrollTo({top:Math.max(0,y),behavior:'instant'})}
   });
 }
 function go(p){
@@ -1213,7 +1228,7 @@ function publish(){
     if(!draft.edit&&draft.cat!==ADULT)store('nick',draft.keep?draft.nick:'');
     closeO('o-post');setRegion(draft.city);
     tab=draft.cat===ADULT?ADULT:'';kind='';fSub='';
-    renderTabs();loadList();loadMe();
+    PKEY='';renderTabs();loadList();loadMe();
     if(!draft.edit)pushAsk();
     toast(r.check?t('pend_txt'):r.pending?t(r.online?'ph_pend_e':'ph_pending'):(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail'))));
   });
@@ -1488,6 +1503,7 @@ window.addEventListener('resize',topSync);
 var navWait=false,navT=null;
 function navLayers(){
   var on=function(i){var e=$(i);return e&&e.classList.contains('on')},l=[];
+  if(PH.length)l.push(function(){goPage(PH.pop()||1,true)});
   if(!on('p-feed'))l.push(function(){go('feed')});
   if(on('o-ad'))l.push(function(){closeO('o-ad')});
   if(on('o-thread'))l.push(closeThread);

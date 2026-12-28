@@ -9,6 +9,7 @@ require_once __DIR__.'/push.php';
 require_once __DIR__.'/words.php';
 require_once __DIR__.'/deals.php';
 const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
+const PER_PAGE = 20;
 const ADULT_CAT = 'Kennenlernen 18+';
 const WALK_CAT = 'Spaziergang & Treffen';
 const TAGS = ['fetisch','paare','massage','freundschaft','einmalig','beziehung','nurchat','spaziergang','ausgehen','ichsahdich'];

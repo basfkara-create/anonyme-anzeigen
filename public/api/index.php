@@ -60,6 +60,7 @@ function act_adult(): void {
 
 /* ---------- Liste, Suche, automatischer Umkreis ---------- */
 function act_list(): void {
+  ensure_sub(); ensure_price();
   $u = user(false);
   $city = (string)($_GET['city'] ?? 'Berlin'); if (!loc($city)) $city = 'Berlin';
   $rawR = (string)($_GET['radius'] ?? 'auto');
@@ -82,7 +83,7 @@ function act_list(): void {
   if (in_array($tag, TAGS, true)) { $sql .= ' AND tags LIKE ?'; $p[] = '%,'.$tag.',%'; }
   if (in_array($ag, ['m','w','d'], true)) { $sql .= ' AND g=?'; $p[] = $ag; }
   if (in_array($aw, ['m','w','d'], true)) { $sql .= " AND (want=? OR want='alle' OR want IS NULL)"; $p[] = $aw; }
-  $sql .= ' ORDER BY created DESC LIMIT '.($qs !== '' ? 3000 : 600);
+  $sql .= ' ORDER BY created DESC LIMIT 5000';
   $rows = q($sql, $p)->fetchAll();
   $cands = [];
   foreach ($rows as $r) {
@@ -102,17 +103,14 @@ function act_list(): void {
       if ($n >= 5) { $used = $s; break; }
     }
   } else $used = max(5, min(1000, (int)$rawR));
-  $res = [];
-  foreach ($cands as [$r, $d, $mine]) {
-    if ($d > $used && (!$mine || $qs !== '')) continue;
-    $res[] = ad_view($r, $city, $u ? (int)$u['id'] : null);
-  }
-  $now = time();
-  $so = (string)($_GET['sort'] ?? 'new');
-  $pr = fn($x) => $x['sub'] === 'schenk' ? 0 : ($x['price'] ?? PHP_INT_MAX);   // ohne Preis: ans Ende
-  $key = $so === 'near' ? fn($x) => [$x['km'], -$x['created'], -$x['id']] : ($so === 'cheap' ? fn($x) => [$pr($x), -$x['created'], -$x['id']] : fn($x) => [-$x['created'], -$x['id'], 0]);
-  usort($res, fn($x, $y) => [($x['boost'] ?? 0) > $now ? 0 : 1, ...$key($x)] <=> [($y['boost'] ?? 0) > $now ? 0 : 1, ...$key($y)]);
-  out(['ok'=>true,'ads'=>array_slice($res, 0, 100),'adult'=>adult_ok(),'radius'=>$used,'auto'=>$auto,'widened'=>$auto && $used > 10]);
+  $res = array_values(array_filter($cands, fn($c) => $c[1] <= $used || ($c[2] && $qs === '')));
+  $now = time(); $so = (string)($_GET['sort'] ?? 'new');
+  $pr = fn($r) => ($r['sub'] ?? '') === 'schenk' ? 0 : (isset($r['price']) ? (int)$r['price'] : PHP_INT_MAX);   // ohne Preis: ans Ende
+  $key = fn($c) => [(int)($c[0]['boost'] ?? 0) > $now ? 0 : 1, $so === 'near' ? $c[1] : ($so === 'cheap' ? $pr($c[0]) : 0), -(int)$c[0]['created'], -(int)$c[0]['id']];
+  usort($res, fn($x, $y) => $key($x) <=> $key($y));
+  $tot = count($res); $pages = max(1, (int)ceil($tot / PER_PAGE)); $page = max(1, min($pages, (int)($_GET['page'] ?? 1)));   // nur die gezeigte Seite wird voll geladen
+  $ads = array_map(fn($c) => ad_view($c[0], $city, $u ? (int)$u['id'] : null), array_slice($res, ($page - 1) * PER_PAGE, PER_PAGE));
+  out(['ok'=>true,'ads'=>$ads,'total'=>$tot,'page'=>$page,'pages'=>$pages,'per'=>PER_PAGE,'adult'=>adult_ok(),'radius'=>$used,'auto'=>$auto,'widened'=>$auto && $used > 10]);
 }
 
 function unread_total(array $u): int {
