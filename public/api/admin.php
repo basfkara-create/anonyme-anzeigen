@@ -64,12 +64,12 @@ if ($act) {
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $st = [
   'Aktive Anzeigen'=>q("SELECT COUNT(*) FROM ads WHERE status='ok' AND expires>?", [time()])->fetchColumn(),
-  'Nutzer'=>q('SELECT COUNT(*) FROM users')->fetchColumn(),
+  'Nutzer (Browser mit Anzeige, Chat oder E-Mail)'=>q('SELECT COUNT(*) FROM users WHERE (verified=1 OR id IN (SELECT user_id FROM ads) OR id IN (SELECT sender_id FROM messages))')->fetchColumn(),
   'Mit E-Mail'=>q('SELECT COUNT(*) FROM users WHERE verified=1')->fetchColumn(),
   'Chats'=>q('SELECT COUNT(*) FROM threads')->fetchColumn(),
   'Nachrichten'=>q('SELECT COUNT(*) FROM messages')->fetchColumn(),
   'Neue Anzeigen (24 h)'=>q('SELECT COUNT(*) FROM ads WHERE created>?', [time()-86400])->fetchColumn(),
-  'Neue Nutzer (24 h)'=>q('SELECT COUNT(*) FROM users WHERE created>?', [time()-86400])->fetchColumn(),
+  'davon neu (24 h)'=>q('SELECT COUNT(*) FROM users WHERE (verified=1 OR id IN (SELECT user_id FROM ads) OR id IN (SELECT sender_id FROM messages)) AND created>?', [time()-86400])->fetchColumn(),
 ];
 $open = q("SELECT a.*, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS n FROM ads a WHERE a.id IN (SELECT ad_id FROM reports WHERE status='open') OR (a.status='hidden' AND a.note='') OR (a.status='ok' AND a.id IN (SELECT ad_id FROM adphotos WHERE ok=0)) ORDER BY (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) > 0 DESC, a.id DESC LIMIT 100")->fetchAll();
 $new = q("SELECT * FROM ads WHERE status='ok' ORDER BY id DESC LIMIT 30")->fetchAll();
