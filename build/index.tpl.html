@@ -1111,7 +1111,7 @@ function renderThreadHead(){
   var pn=(TH.role==='seller'?TH.bnick:a.nick)||'?';
   $('th-av').style.background=nickCol(pn);$('th-av').textContent=pn.charAt(0).toUpperCase();
   $('th-name').textContent=pn;
-  $('th-sub').textContent=TH.role==='seller'?t('th_buyer'):(TH.bnick?t('th_as',TH.bnick)+(TH.id?'':' ✏️'):t('ct_buyer'));
+  $('th-sub').textContent=TH.role==='seller'?t('th_buyer'):(TH.bnick?t('th_as',TH.bnick)+(TH.id?'':' ✏️'):'');
   $('th-sub').onclick=TH.role==='buyer'&&!TH.id?pickName:null;
   $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>'+(priceTxt(a)?'<b class="prc">'+esc(priceTxt(a))+'</b>':'')+'</div><div class="pc">'+esc(a.text||'')+'</div>'+(TH.ask?'<div style="margin-top:8px"><b>'+esc(t('dl_ask'))+'</b>'+dealBtns(TH.ask)+'</div>':'');
   var m='';
