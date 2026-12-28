@@ -12,7 +12,7 @@ function ensure_deals(): void {
     try { db()->exec("CREATE TABLE IF NOT EXISTS deals (id $pk, kind VARCHAR(6) NOT NULL, ad_id INT NOT NULL, seller_id INT NOT NULL, buyer_id INT NOT NULL, created INT NOT NULL, ans INT NOT NULL DEFAULT 0, ans_at INT NOT NULL DEFAULT 0, sus INT NOT NULL DEFAULT 0, sip VARCHAR(32), UNIQUE (seller_id, buyer_id, kind))"); }
     catch (Throwable $e2) { /* schon da */ }
   }
-  foreach (['echt', 'renewed'] as $c) {
+  foreach (['echt', 'renewed', 'resv'] as $c) {
     try { q("SELECT $c FROM ads LIMIT 1")->fetch(); }
     catch (Throwable $e) { try { db()->exec("ALTER TABLE ads ADD COLUMN $c INT NOT NULL DEFAULT 0"); } catch (Throwable $e2) { /* schon da */ } }
   }
@@ -44,6 +44,40 @@ function deal_thread(array $th, ?array $ad, bool $isB): array {
   if ($isB && $ad['cat'] === ADULT_CAT && echt_on() && !empty($ad['echt']) && !$d('echt') && both_wrote((int)$th['id'])) return ['can_echt'=>true];
   return [];
 }
+/* Reservieren: ads.resv 0 = frei, -1 = ohne Kontakt, sonst Nummer des Chats */
+function resv_buyer(array $a): ?array { $r = (int)($a['resv'] ?? 0); return $r > 0 ? (q('SELECT * FROM threads WHERE id=? AND ad_id=?', [$r, $a['id']])->fetch() ?: null) : null; }
+function resv_view(array $a, bool $own, ?int $viewer): array {
+  if (empty($a['resv']) || !in_array($a['cat'], DEAL_CATS, true)) return [];
+  $t = resv_buyer($a); $r = ['resv'=>true];
+  if ($own && $t) $r['resv_nick'] = buyer_nick($t);
+  if (!$own && $t && $viewer !== null && (int)$t['buyer_id'] === $viewer) $r['resv_me'] = true;
+  return $r;
+}
+/** Dem Kontakt Bescheid geben; die vorige Mitteilung zu dieser Anzeige wird ersetzt */
+function resv_tell(array $a, array $th, bool $on): void {
+  $b = (int)$th['buyer_id']; q("DELETE FROM sysmsg WHERE user_id=? AND ref=? AND code IN ('rs_on','rs_off')", [$b, $a['id']]);
+  q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$b, $on ? 'rs_on' : 'rs_off', $a['id'], time()]);
+  try {
+    $T = ['de'=>['Reservierung aufgehoben','Für dich reserviert'], 'uk'=>['Резервування скасовано','Зарезервовано для тебе'], 'ru'=>['Бронь снята','Забронировано для тебя']]; $s = mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 70);
+    if (push_to('user', $b, fn($l) => [$T[$l][$on ? 1 : 0], $s], './#t'.$th['id'], 'rs'.$a['id'])) return;
+    $m = q('SELECT email, verified FROM users WHERE id=?', [$b])->fetch();
+    if ($m && $m['email'] && (int)$m['verified'] === 1) send_mail($m['email'], $T['de'][$on ? 1 : 0].' auf '.cfg('site_name'), "„".$s."“\n\n".($on ? 'Der Verkäufer hat das für dich reserviert.' : 'Der Verkäufer hat die Reservierung für dich aufgehoben.')." Alles Weitere besprecht ihr im Chat:\n".cfg('site_url'));
+  } catch (Throwable $e) { error_log('resv: '.$e->getMessage()); }
+}
+function act_reserve(): void {
+  $u = need_user(); rate('resv', 60, 86400); ensure_deals(); $b = body(); $a = own_ad($u, (int)($b['id'] ?? 0)); $t = (int)($b['thread'] ?? 0);
+  if (!in_array($a['cat'], DEAL_CATS, true)) fail('Das geht hier nicht.');
+  $new = 0; $th = null;
+  if (!empty($b['on'])) {
+    $new = -1;
+    if ($t > 0) { $th = my_thread($u, $t); if ((int)$th['ad_id'] !== (int)$a['id'] || (int)$th['seller_id'] !== (int)$u['id']) fail('Das geht hier nicht.'); $new = $t; }
+  }
+  $was = (int)($a['resv'] ?? 0); if ($was === $new) out(['ok'=>true]);
+  $old = resv_buyer($a); q('UPDATE ads SET resv=? WHERE id=?', [$new, $a['id']]);
+  if ($old) resv_tell($a, $old, false);
+  if ($th) resv_tell($a, $th, true);
+  out(['ok'=>true]);
+}
 function deal_sus(int $seller, int $buyer, ?string $sip): int {
   $i = fn($id) => q('SELECT ip_hash FROM users WHERE id=?', [$id])->fetchColumn();
   return array_intersect(array_filter([$sip, $i($seller)]), array_filter([ip_hash(), $i($buyer)])) ? 1 : 0;
@@ -51,9 +85,10 @@ function deal_sus(int $seller, int $buyer, ?string $sip): int {
 /** Kontakte, an die eine eigene Anzeige verkauft worden sein kann */
 function act_deal_list(): void {
   $u = need_user(); ensure_deals(); $a = own_ad($u, (int)(body()['id'] ?? 0)); $r = [];
+  $all = !empty(body()['all']);   // zum Reservieren reicht es, dass der Kontakt geschrieben hat
   if (in_array($a['cat'], DEAL_CATS, true))
     foreach (q('SELECT * FROM threads WHERE ad_id=? AND seller_id=? ORDER BY last_msg DESC LIMIT 20', [$a['id'], $u['id']])->fetchAll() as $th)
-      if (both_wrote((int)$th['id'])) $r[] = ['thread'=>(int)$th['id'], 'nick'=>buyer_nick($th)];
+      if ($all ? !(int)$th['del_s'] && !(int)$th['del_b'] : both_wrote((int)$th['id'])) $r[] = ['thread'=>(int)$th['id'], 'nick'=>buyer_nick($th)];
   out(['ok'=>true, 'contacts'=>$r, 'ver'=>(int)$u['verified'] === 1]);
 }
 function act_deal_mark(): void {
@@ -96,7 +131,7 @@ function act_echt(): void {
 function deals_merge(int $from, int $to): void {
   ensure_deals();
   foreach (['seller_id', 'buyer_id'] as $c) foreach (q("SELECT id FROM deals WHERE $c=?", [$from])->fetchAll(PDO::FETCH_COLUMN) as $id) { try { q("UPDATE deals SET $c=? WHERE id=?", [$to, $id]); } catch (Throwable $e) { q('DELETE FROM deals WHERE id=?', [$id]); } }
-  q('DELETE FROM deals WHERE seller_id=buyer_id'); q("UPDATE sysmsg SET user_id=? WHERE user_id=? AND code='deal'", [$to, $from]);
+  q('DELETE FROM deals WHERE seller_id=buyer_id'); q("UPDATE sysmsg SET user_id=? WHERE user_id=? AND code IN ('deal','rs_on','rs_off')", [$to, $from]);
 }
 function deals_purge(int $now): void {
   ensure_deals(); q('DELETE FROM deals WHERE ans=0 AND created<?', [$now - 86400 * 90]); q('UPDATE deals SET sip=NULL WHERE created<?', [$now - 86400 * 30]);

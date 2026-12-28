@@ -25,6 +25,7 @@ try {
     case 'deal_mark':   need_post(); act_deal_mark();
     case 'deal_answer': need_post(); act_deal_answer();
     case 'echt':        need_post(); act_echt();
+    case 'reserve':     need_post(); act_reserve();
     case 'fav':     need_post(); act_fav();
     case 'view':    need_post(); act_view();
     case 'report':  need_post(); act_report();
@@ -428,7 +429,7 @@ function act_threads(): void {
   ensure_adphotos();
   $sys = q("SELECT id, code, ref, created, seen, txt FROM sysmsg WHERE code NOT IN ('ad_ok','ad_ph') AND user_id=? ORDER BY id DESC LIMIT 30", [$uid])->fetchAll();
   $su = 0; foreach ($sys as $s) if (!(int)$s['seen']) $su++;
-  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'txt'=>$s['txt'],'ref'=>(int)$s['ref'],'title'=>$s['code'] === 'deal' ? mb_substr((string)q('SELECT a.text FROM deals d JOIN ads a ON a.id=d.ad_id WHERE d.id=? AND d.buyer_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : (strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : ''),'t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
+  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'txt'=>$s['txt'],'ref'=>(int)$s['ref'],'title'=>$s['code'] === 'deal' ? mb_substr((string)q('SELECT a.text FROM deals d JOIN ads a ON a.id=d.ad_id WHERE d.id=? AND d.buyer_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : (strpos($s['code'], 'rs_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=?', [$s['ref']])->fetchColumn(), 0, 60) : (strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : '')),'t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
        'unread'=>$tot + $su,'unread_chat'=>$tot,'unread_sys'=>$su]);
 }
 function act_thread(): void {
@@ -437,8 +438,8 @@ function act_thread(): void {
   $after = (int)($_GET['after'] ?? 0);
   $ms = q('SELECT id, sender_id, text, created, photo_id FROM messages WHERE thread_id=? AND id>? ORDER BY id LIMIT 500', [$th['id'], $after])->fetchAll();
   ensure_sub(); ensure_price(); ensure_deals();
-  $ad = q('SELECT id, nick, text, cat, kind, status, sub, price, vb, echt FROM ads WHERE id=?', [$th['ad_id']])->fetch();
-  if ($ad) { $ad['price'] = $ad['price'] === null ? null : (int)$ad['price']; $ad['vb'] = (bool)(int)$ad['vb']; }
+  $ad = q('SELECT id, nick, text, cat, kind, status, sub, price, vb, echt, resv FROM ads WHERE id=?', [$th['ad_id']])->fetch();
+  if ($ad) { $ad['price'] = $ad['price'] === null ? null : (int)$ad['price']; $ad['vb'] = (bool)(int)$ad['vb']; $rs = (int)$ad['resv']; $ad['resv'] = $rs !== 0; $ad['resv_here'] = $rs === (int)$th['id']; }
   $out = [];
   foreach ($ms as $m) {
     $ph = null; $gone = false;

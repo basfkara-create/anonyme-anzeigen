@@ -125,7 +125,7 @@ textarea.in{min-height:96px;resize:vertical}
 .star{display:inline-flex;align-items:center;justify-content:center;color:#6b7280}.star svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;pointer-events:none}.star.on{color:#eab308}.star.on svg{fill:#facc15}
 .sheet .star.big{float:right;width:44px;height:44px;margin:-4px 0 0 10px}.star.big svg{width:25px;height:25px}
 .dlb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dlb .btn{padding:8px 12px;font-size:14px}.dlb .link{margin-left:0;padding:6px 0}.dlc{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;text-align:left}
-.sub b.own{color:var(--acc)}.tag.stat{background:#fef9c3;color:#713f12;font-weight:600}
+.sub b.own{color:var(--acc)}.sub b.rsv{color:var(--warn)}.rsvb{background:#fef3c7;color:#92400e;border-radius:10px;padding:9px 12px;font-weight:600;margin:0 0 10px}#th-pin .rsvb{margin:8px 0 0;padding:6px 10px;font-size:13px}.tag.stat{background:#fef9c3;color:#713f12;font-weight:600}
 /* Chat-Liste */
 .ctabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;scrollbar-width:none}
 .ctabs::-webkit-scrollbar{display:none}
@@ -576,7 +576,7 @@ function card(a,isMine,own){
   var acts=isMine?
     '<button class="rb" title="'+esc(t('edit'))+'" aria-label="'+esc(t('edit'))+'" onclick="editAd('+a.id+')">✏️</button><button class="rb" title="'+esc(t('renew'))+'" aria-label="'+esc(t('renew'))+'" onclick="renewAd('+a.id+')">🔄</button><button class="rb" title="'+esc(t('del'))+'" aria-label="'+esc(t('del'))+'" onclick="delAd('+a.id+')">🗑️</button>':
     own?'':'<button class="rb chb" title="'+esc(t('reply'))+'" aria-label="'+esc(t('reply'))+'" onclick="openChat('+a.id+')">💬</button>'+starBtn(a);
-  return '<div class="card c2'+(isMine||own?' my':'')+'"'+(a.id?' onclick="if(!event.target.closest(\'button\'))openAd('+a.id+')"':'')+'>'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+' '+verTag(a)+'</div><div class="sub">'+(own?'<b class="own">'+esc(t('own_tag'))+'</b> · ':'')+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
+  return '<div class="card c2'+(isMine||own?' my':'')+'"'+(a.id?' onclick="if(!event.target.closest(\'button\'))openAd('+a.id+')"':'')+'>'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+' '+verTag(a)+'</div><div class="sub">'+(a.resv?'<b class="rsv">'+esc(t(a.resv_me?'rs_me':'rs'))+'</b> · ':'')+(own?'<b class="own">'+esc(t('own_tag'))+'</b> · ':'')+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
 }
 function thumb(a,col){
   var fu=(a.photos||[]).map(function(i){return 'api/index.php?a=adimg&id='+i}),n=fu.length+(a.pv||[]).length;
@@ -729,6 +729,7 @@ function openAd(id){
   var sub=[];if(a.g){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
   sub.push(a.city);if(a.km!==null&&a.km!==undefined)sub.push(a.km?t('km',a.km):t('here'));
   var h=(mine?'':starBtn(a,true))+'<h2>'+esc(a.nick)+' '+verTag(a)+'</h2><p class="lead">'+esc(sub.join(' · '))+(a.since?'<br>✔ '+esc(t('dl_mail'))+' · '+esc(t('dl_since',sinceTxt(a.since))):'')+'</p>';
+  if(a.resv)h+='<div class="rsvb">🔒 '+esc(mine?(a.resv_nick?t('rs_for',a.resv_nick):t('rs')):t(a.resv_me?'rs_me':'rs_l'))+'</div>';
   fu.forEach(function(u,i){h+='<img class="bigph" loading="lazy" src="'+u+'" alt="" onclick="event.stopPropagation();lbOpen(\''+all+'\','+i+')">'});
   h+='<div class="txt" style="font-size:16px;-webkit-line-clamp:unset;display:block">'+esc(a.text).replace(/\n/g,'<br>')+'</div>';
   var si=subInfo(a.cat,a.sub),pt=priceTxt(a);
@@ -738,6 +739,7 @@ function openAd(id){
   if(mine&&a.status==='ok')h+='<div class="tags"><span class="tag stat">👁 '+esc(t('st_v',a.views||0))+'</span><span class="tag stat">★ '+esc(t('st_f',a.favs||0))+(a.fav24?' '+esc(t('st_n',a.fav24)):'')+'</span></div>';
   h+=mine?'<div class="foot"><button class="btn ghost" onclick="closeO(\'o-ad\');editAd('+id+')">'+esc(t('edit'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');renewAd('+id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');delAd('+id+')">'+esc(t('del'))+'</button></div>':
     '<div class="foot"><button class="btn" onclick="closeO(\'o-ad\');openChat('+id+')">'+esc(t('reply'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');openRep('+id+')">'+esc(t('report'))+'</button></div>';
+  if(mine&&SUBS[a.cat])h+='<div class="foot"><button class="btn ghost" style="width:100%" onclick="'+(a.resv?'resvSet('+id+',false,0)':'resvAsk('+id+')')+'">🔒 '+esc(t(a.resv?'rs_off':'rs_on'))+'</button></div>';
   h+='<div class="foot"><button class="btn ghost" style="width:100%" onclick="closeO(\'o-ad\')">'+esc(t('cancel'))+'</button></div>';
   $('adsheet').innerHTML=h;openO('o-ad');
 }
@@ -746,6 +748,22 @@ function editAd(id){
   draft={edit:id,cat:a.cat,sub:a.sub||'',subMan:!!a.sub,price:a.price===null||a.price===undefined?'':(a.price/100).toLocaleString('de-DE',{minimumFractionDigits:a.price%100?2:0}),vb:!!a.vb,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,echt:!!a.echt_on,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),ph:(a.photos||[]).map(function(i){return {id:i}}),online:a.status==='ok',note:a.note||''};
   if(a.fin!==null&&typeof a.fin!=='undefined')draft.fin=a.fin;
   step=1;$('postsheet').scrollTop=0;renderPost();openO('o-post');
+}
+/* Reservieren: fuer einen Kontakt aus dem Chat oder allgemein */
+function resvAsk(id){
+  api('deal_list',{id:id,all:true}).then(function(r){
+    if(!r.ok){toast(r.error);return}if(!r.contacts.length){resvSet(id,true,0);return}
+    $('adsheet').innerHTML='<h2>'+esc(t('rs_t'))+'</h2><p class="lead">'+esc(t('rs_tl'))+'</p>'+r.contacts.map(function(c){return '<button class="btn ghost dlc" onclick="resvSet('+id+',true,'+c.thread+')"><span class="av sm" style="background:'+nickCol(c.nick)+'">'+esc(c.nick.charAt(0).toUpperCase())+'</span>'+esc(c.nick)+'</button>'}).join('')+'<div class="foot"><button class="btn ghost" onclick="resvSet('+id+',true,0)">'+esc(t('rs_no'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\')">'+esc(t('cancel'))+'</button></div>';
+    openO('o-ad');
+  });
+}
+function resvSet(id,on,tid){
+  api('reserve',{id:id,on:on,thread:tid}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    closeO('o-ad');toast(t(on?(tid?'rs_ok':'rs_ok0'):'rs_ok_off'));
+    if(TH&&TH.ad&&TH.adId===id){TH.ad.resv=on;TH.ad.resv_here=on&&tid===TH.id;renderThreadHead()}
+    loadMe();loadList();
+  });
 }
 function delAd(id){
   api('deal_list',{id:id}).then(function(r){
@@ -1088,9 +1106,10 @@ function swClose(){Array.prototype.forEach.call(document.querySelectorAll('#chat
   L.addEventListener('click',function(e){if(Date.now()-eat<90){e.stopPropagation();e.preventDefault()}},true);
 })();
 function sysRow(s){
-  var txt=s.code==='deal'?t('dl_ask'):s.code==='welcome'?t('s_welcome',SITE):s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_fix'?t('s_fix',s.txt||''):s.code==='ad_del'?t('s_del',s.txt||'–'):'';if(!txt)return '';
+  var txt=s.code==='rs_on'?t('rs_s1'):s.code==='rs_off'?t('rs_s0'):s.code==='deal'?t('dl_ask'):s.code==='welcome'?t('s_welcome',SITE):s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_fix'?t('s_fix',s.txt||''):s.code==='ad_del'?t('s_del',s.txt||'–'):'';if(!txt)return '';
   var mine=s.ref&&(ME.ads||[]).some(function(a){return a.id===s.ref});
-  return swRow('<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+'</div>'+(s.code==='deal'?dealBtns(s.ref):'')+'</div>'+urn('s',s.id)+'</div>','s',s.id);
+  var rt=s.code.indexOf('rs_')===0&&THR.filter(function(x){return x.ad_id===s.ref&&x.role==='buyer'})[0];
+  return swRow('<div class="ci"'+(rt?' onclick="openThread('+rt.id+')"':mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+'</div>'+(s.code==='deal'?dealBtns(s.ref):'')+'</div>'+urn('s',s.id)+'</div>','s',s.id);
 }
 function threadRow(x){
     var pv=x.gone?t('gone'):((x.mine_last?t('you'):'')+(x.photo&&!x.last?'📷 '+t('photo_l'):x.last));
@@ -1129,8 +1148,9 @@ function renderThreadHead(){
   $('th-name').textContent=pn;
   $('th-sub').textContent=TH.role==='seller'?t('th_buyer'):(TH.bnick?t('th_as',TH.bnick)+(TH.id?'':' ✏️'):'');
   $('th-sub').onclick=TH.role==='buyer'&&!TH.id?pickName:null;
-  $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>'+(priceTxt(a)?'<b class="prc">'+esc(priceTxt(a))+'</b>':'')+'</div><div class="pc">'+esc(a.text||'')+'</div>'+(TH.ask?'<div style="margin-top:8px"><b>'+esc(t('dl_ask'))+'</b>'+dealBtns(TH.ask)+'</div>':'');
+  $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>'+(priceTxt(a)?'<b class="prc">'+esc(priceTxt(a))+'</b>':'')+'</div><div class="pc">'+esc(a.text||'')+'</div>'+(a.resv?'<div class="rsvb">🔒 '+esc(t(TH.role==='seller'?(a.resv_here?'rs_here':'rs_oth'):(a.resv_here||a.resv_me?'rs_me':'rs_l')))+'</div>':'')+(TH.ask?'<div style="margin-top:8px"><b>'+esc(t('dl_ask'))+'</b>'+dealBtns(TH.ask)+'</div>':'');
   var m='';
+  if(TH.id&&TH.role==='seller'&&SUBS[a.cat]&&a.status!=='del')m+=a.resv_here?'<button onclick="toggleMenu();resvSet('+TH.adId+',false,0)">🔒 '+esc(t('rs_off'))+'</button>':'<button onclick="toggleMenu();resvSet('+TH.adId+',true,TH.id)">🔒 '+esc(t('rs_m'))+'</button>';
   if(TH.id&&TH.can_sale)m+='<button onclick="toggleMenu();if(confirm(t(\'dl_mq\')))dealMark(TH.id)">✓ '+esc(t('dl_m'))+'</button>';
   if(TH.id&&TH.can_echt)m+='<button onclick="toggleMenu();echtMark(TH.id)">✓ '+esc(t('ec_m'))+'</button>';
   if(TH.adId)m+='<button onclick="toggleMenu();closeThread();openRep('+TH.adId+')">'+esc(t('m_report'))+'</button>';
@@ -1154,7 +1174,7 @@ function closeThread(){
 function openChat(adId){
   var a=null;allAds().forEach(function(x){if(x.id===adId)a=x});if(!a)return;
   if(a.mine){toast(t('e_own'));return}
-  TH={id:null,adId:adId,role:'buyer',gone:false,bnick:randNick(),ad:{nick:a.nick,text:a.text,cat:a.cat,kind:a.kind}};
+  TH={id:null,adId:adId,role:'buyer',gone:false,bnick:randNick(),ad:{nick:a.nick,text:a.text,cat:a.cat,kind:a.kind,price:a.price,vb:a.vb,sub:a.sub,resv:a.resv,resv_me:a.resv_me}};
   api('threads').then(function(r){
     (r.threads||[]).forEach(function(x){if(x.ad_id===adId&&x.role==='buyer'){TH.id=x.id;TH.bnick=''}});
     showThread();if(TH.id)loadMsgs(true);

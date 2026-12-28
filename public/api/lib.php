@@ -254,7 +254,7 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
     'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'], 'renewed'=>(int)($a['renewed'] ?? 0),
     'photos'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=?'.($own ? '' : ' AND ok=1').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN)),
     'boost'=>(int)($a['boost'] ?? 0), 'mine'=>$viewerId !== null && (int)$a['user_id'] === $viewerId, 'status'=>$a['status'],
-  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode'], 'note'=>(string)($a['note'] ?? ''), 'pend'=>(int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0', [$a['id']])->fetchColumn()] + fav_stat((int)$a['id']) : ['fav'=>$viewerId !== null && isset(fav_ids($viewerId)[(int)$a['id']])]) + deal_view($a, $own);
+  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode'], 'note'=>(string)($a['note'] ?? ''), 'pend'=>(int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0', [$a['id']])->fetchColumn()] + fav_stat((int)$a['id']) : ['fav'=>$viewerId !== null && isset(fav_ids($viewerId)[(int)$a['id']])]) + deal_view($a, $own) + resv_view($a, $own, $viewerId);
 }
 
 /* ---------- Suche ---------- */
