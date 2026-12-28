@@ -611,7 +611,7 @@ function isPeople(c){return c===ADULT||c===WALK}
 function openPost(){
   api('me').then(function(r){
     if(r.ok){ME=r;adult=!!r.adult}
-    draft={cat:(tab&&tab!==ADULT)?tab:'Waren',kind:'biete',g:'',want:'',year:'',text:'',city:$('region').value,days:ME.status==='verified'?7:1,reply:ME.status==='verified'?'mail':'site',nick:randNick(),tags:[]};
+    draft={cat:(tab&&tab!==ADULT)?tab:'Waren',kind:'biete',g:'',want:'',year:'',text:'',city:$('region').value,days:ME.status==='verified'?7:1,reply:ME.status==='verified'?'mail':'site',nick:(tab!==ADULT&&store('nick'))||randNick(),keep:!!store('nick'),tags:[]};
     if(tab===ADULT)draft.cat=ADULT;
     step=1;renderPost();openO('o-post');
   });
@@ -662,7 +662,9 @@ function subPicker(){
   return '<select class="in" id="psub" onchange="pickSub(this.value)">'+cs.map(function(c){return '<optgroup label="'+esc(t(CATKEY[c]))+'">'+SUBS[c].map(function(x){return '<option value="'+c+'|'+x[0]+'"'+(draft.cat===c&&draft.sub===x[0]?' selected':'')+'>'+x[1]+' '+esc(subName(x))+'</option>'}).join('')+'</optgroup>'}).join('')+'</select><p class="small" id="psubn" style="margin-top:6px">'+esc(draft.subMan?t('sub_man'):(draft.text||'').trim().length<4?t('sub_wait'):t('sub_auto'))+'</p>';
 }
 function seg(key,opts){return '<div class="seg">'+opts.map(function(o){return '<button class="'+(draft[key]===o[0]?'on':'')+'" onclick="draft.'+key+'=\''+o[0]+'\';renderPost()">'+esc(o[1])+'</button>'}).join('')+'</div>'}
-function segCat(){return '<div class="seg">'+CATS.map(function(c,i){return '<button class="'+(draft.cat===c?'on':'')+'" onclick="if(draft.cat!==CATS['+i+']){draft.sub=\'\';draft.subMan=false}draft.cat=CATS['+i+'];renderPost()">'+esc(t(CATKEY[c]))+'</button>'}).join('')+'</div>'}
+/* Gemerkter Name wird in 18+ nie vorgeschlagen, damit niemand die Anzeigen verbindet */
+function catNick(){var k=store('nick');if(!k)return;if(draft.cat===ADULT&&draft.nick===k)draft.nick=randNick();else if(draft.cat!==ADULT&&draft.wasA)draft.nick=k;draft.wasA=draft.cat===ADULT}
+function segCat(){return '<div class="seg">'+CATS.map(function(c,i){return '<button class="'+(draft.cat===c?'on':'')+'" onclick="if(draft.cat!==CATS['+i+']){draft.sub=\'\';draft.subMan=false}draft.cat=CATS['+i+'];catNick();renderPost()">'+esc(t(CATKEY[c]))+'</button>'}).join('')+'</div>'}
 function yearOpts(){var y=new Date().getFullYear(),h='<option value="">'+esc(t('age_pick'))+'</option>';for(var i=y-19;i>=y-90;i--)h+='<option'+(String(i)===String(draft.year)?' selected':'')+'>'+i+'</option>';return h}
 function segFin(){var v=draft.fin;return '<div class="seg"><button class="'+(v===false?'on':'')+'" onclick="draft.fin=false;renderPost()">'+esc(t('p_fin_n'))+'</button><button class="'+(v===true?'on':'')+'" onclick="draft.fin=true;renderPost()">'+esc(t('p_fin_y'))+'</button></div><p class="small" style="margin-top:6px">'+esc(t('p_fin_note'))+'</p>'}
 function segTags(){return '<div class="seg">'+TAGK.map(function(k){var on=draft.tags.indexOf(k)>=0;return '<button class="'+(on?'on':'')+'" onclick="toggleTag(\''+k+'\')">'+esc(t('t_'+k))+'</button>'}).join('')+'</div>'}
@@ -713,6 +715,7 @@ function renderPost(){
       h+='<label class="f">'+esc(t('p_seek'))+'</label>'+seg('want',[['w',t('g_w')],['m',t('g_m')],['d',t('g_d')],['alle',t('f_any')]]);
     }
     h+='<label class="f">'+esc(t('p_nick'))+'</label><input class="in" maxlength="20" value="'+esc(draft.nick)+'" oninput="draft.nick=this.value">';
+    h+=draft.cat===ADULT?'<p class="small" style="margin-top:6px">'+esc(t('nk_adult'))+'</p>':'<label class="sw" style="margin-top:8px"><input type="checkbox" id="nkeep" '+(draft.keep?'checked':'')+' onchange="draft.keep=this.checked"> '+esc(t('nk_keep'))+'</label><p class="small" style="margin-top:4px">'+esc(t('nk_note'))+'</p>';
     if(isPeople(draft.cat)){
       h+='<label class="f">'+esc(t('p_year'))+'</label><select class="in" onchange="draft.year=this.value">'+yearOpts()+'</select>';
       h+='<p class="small" style="margin-top:6px">'+esc(t('p_year_note'))+'</p>';
@@ -789,6 +792,7 @@ function publish(){
   $('pub').disabled=true;var pp=isPeople(draft.cat);
   api('post',{cat:draft.cat,sub:SUBS[draft.cat]?draft.sub:'',price:SUBS[draft.cat]?(draft.price||''):'',vb:!!draft.vb,kind:/(^|[^a-zа-яіїє])(suche|gesucht|kaufe|ankauf|ищу|куплю|шукаю)([^a-zа-яіїє]|$)/i.test(draft.text)&&!/verkauf|biete|прода|пропон/i.test(draft.text)?'suche':'biete',g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,photos:draft.photos||[],keep_photos:draft.old||[],consent:true}).then(function(r){
     if(!r.ok){$('pub').disabled=false;toast(r.error);if(r.need_adult){fillYears();openO('o-age')}return}
+    if(!draft.edit&&draft.cat!==ADULT)store('nick',draft.keep?draft.nick:'');
     closeO('o-post');setRegion(draft.city);
     tab=draft.cat===ADULT?ADULT:'';kind='';fSub='';
     renderTabs();loadList();loadMe();
