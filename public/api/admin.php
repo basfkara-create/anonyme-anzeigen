@@ -26,10 +26,7 @@ if ($act) {
   if ($act === 'restore') {
     $was = q('SELECT user_id, status FROM ads WHERE id=?', [$id])->fetch(); $mx = (int)($_POST['maxp'] ?? 0);   // nur freigeben, was auf der Seite zu sehen war
     $pn = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0 AND id<=?', [$id, $mx])->fetchColumn();
-    if ($was && ($was['status'] === 'hidden' || $pn)) {
-      trust_approved($id);
-      q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$was['user_id'], $was['status'] === 'hidden' ? 'ad_ok' : 'ad_ph', $id, time()]);
-    }
+    if ($was && ($was['status'] === 'hidden' || $pn)) trust_approved($id);   // freigegeben: keine Mitteilung, die Anzeige ist einfach da
     q('UPDATE adphotos SET ok=1 WHERE ad_id=? AND id<=?', [$id, $mx]); q("UPDATE ads SET status='ok', note='' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); snap_save($id);
   }
   if ($act === 'seen') snap_save($id);

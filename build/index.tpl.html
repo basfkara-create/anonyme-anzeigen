@@ -592,11 +592,13 @@ function go(p){
 }
 
 /* ---------- Profil ---------- */
-function setBadge(n){var b=$('nbadge');b.textContent=n>99?'99+':n;b.classList.toggle('on',n>0)}
-function pollBadge(){api('me').then(function(r){if(r.ok){ME=r;adult=!!r.adult;setBadge(r.unread||0)}})}
+var BN=0,BSEQ=0;
+function setBadge(n){BN=n;var b=$('nbadge');b.textContent=n>99?'99+':n;b.classList.toggle('on',n>0)}
+function pollBadge(){var q=++BSEQ;api('me').then(function(r){if(q!==BSEQ)return;if(r.ok){ME=r;adult=!!r.adult;setBadge(r.unread||0)}})}
 function loadMe(cb){
+  var q=++BSEQ;
   api('me').then(function(r){
-    if(r.ok){ME=r;adult=!!r.adult;setBadge(r.unread||0)}
+    if(r.ok){ME=r;adult=!!r.adult;if(q===BSEQ)setBadge(r.unread||0)}
     renderMine();if(cb)cb();
   });
 }
@@ -874,16 +876,17 @@ function publish(){
 
 /* ---------- Chat-Liste ---------- */
 function loadChatList(){
+  var q=++BSEQ;
   api('threads').then(function(r){
-    if(r.ok){THR=r.threads||[];SYS=r.system||[];setBadge(r.unread||0)}
+    if(r.ok){THR=r.threads||[];SYS=r.system||[];if(q===BSEQ)setBadge(r.unread||0)}
     renderChatList();
   });
 }
 var SYSNEW={};
 function sysRow(s){
-  var txt=s.code==='welcome'?t('s_welcome',SITE):s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_ok'?t('s_ok'):s.code==='ad_ph'?t('s_ph'):s.code==='ad_fix'?t('s_fix',s.txt||''):s.code==='ad_del'?t('s_del',s.txt||'–'):'';if(!txt)return '';
+  var txt=s.code==='welcome'?t('s_welcome',SITE):s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_fix'?t('s_fix',s.txt||''):s.code==='ad_del'?t('s_del',s.txt||'–'):'';if(!txt)return '';
   var mine=s.ref&&(ME.ads||[]).some(function(a){return a.id===s.ref});
-  return '<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+(s.fresh?'<span class="bdg on">1</span>':'')+'</div></div></div>';
+  return '<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+'</div></div></div>';
 }
 function threadRow(x){
     var pv=x.gone?t('gone'):((x.mine_last?t('you'):'')+(x.photo&&!x.last?'📷 '+t('photo_l'):x.last));
@@ -893,7 +896,7 @@ function renderChatList(){
   var tabs=[['all','ct_all'],['buyer','ct_buyer'],['seller','ct_seller']];
   var un={all:0,buyer:0,seller:0};if(!(CT in un))CT='all';
   THR.forEach(function(x){un[x.role]+=x.unread;un.all+=x.unread});
-  SYS.forEach(function(s){if(!s.seen||SYSNEW[s.id]){s.fresh=true;un.all++}});
+  SYS.forEach(function(s){if(!s.seen||SYSNEW[s.id])s.fresh=true});   /* hier gelesen = Zahl weg, nur noch fett */
   $('ctabs').innerHTML=tabs.map(function(c){return '<div class="tab'+(CT===c[0]?' on':'')+'" data-c="'+c[0]+'">'+esc(t(c[1]))+(un[c[0]]?' <span class="bdg on" style="vertical-align:1px;background:'+(CT===c[0]?'#fff;color:var(--ink)':'var(--acc)')+'">'+un[c[0]]+'</span>':'')+'</div>'}).join('');
   Array.prototype.forEach.call(document.querySelectorAll('#ctabs .tab'),function(e){e.onclick=function(){CT=e.getAttribute('data-c');renderChatList()}});
   /* Mitteilungen der Seite stehen mit in "Alle", Ungelesenes ganz oben */
@@ -951,10 +954,11 @@ function openChat(adId){
   });
 }
 function openThread(id){
+  THR.forEach(function(x){if(x.id===id&&x.unread){setBadge(Math.max(0,BN-x.unread));x.unread=0}});renderChatList();
   api('thread',null,'id='+id).then(function(r){
     if(!r.ok){toast(r.error);return}
     TH={id:id,adId:r.ad.id,role:r.role,gone:r.gone,ad:r.ad,bnick:r.bnick};
-    showThread();applyMsgs(r,true);
+    showThread();applyMsgs(r,true);pollBadge();
   });
 }
 var lastMsg=0;

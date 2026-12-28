@@ -108,7 +108,7 @@ function unread_total(array $u): int {
     if ($isB ? (int)$r['del_b'] : (int)$r['del_s']) continue;
     $n += (int)q('SELECT COUNT(*) FROM messages WHERE thread_id=? AND id>? AND sender_id<>?', [$r['id'], $isB ? $r['seen_b'] : $r['seen_s'], $u['id']])->fetchColumn();
   }
-  $n += (int)q('SELECT COUNT(*) FROM sysmsg WHERE user_id=? AND seen=0', [$u['id']])->fetchColumn();
+  $n += (int)q("SELECT COUNT(*) FROM sysmsg WHERE code NOT IN ('ad_ok','ad_ph') AND user_id=? AND seen=0", [$u['id']])->fetchColumn();
   return $n;
 }
 function act_me(): void {
@@ -338,7 +338,7 @@ function act_threads(): void {
       't'=>(int)$r['last_msg'],'role'=>$isB ? 'buyer' : 'seller','unread'=>$unread,'gone'=>(bool)($isB ? (int)$r['del_s'] : (int)$r['del_b'])];
   }
   ensure_adphotos();
-  $sys = q('SELECT id, code, ref, created, seen, txt FROM sysmsg WHERE user_id=? ORDER BY id DESC LIMIT 30', [$uid])->fetchAll();
+  $sys = q("SELECT id, code, ref, created, seen, txt FROM sysmsg WHERE code NOT IN ('ad_ok','ad_ph') AND user_id=? ORDER BY id DESC LIMIT 30", [$uid])->fetchAll();
   $su = 0; foreach ($sys as $s) if (!(int)$s['seen']) $su++;
   out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'txt'=>$s['txt'],'ref'=>(int)$s['ref'],'title'=>strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : '','t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
        'unread'=>$tot + $su,'unread_chat'=>$tot,'unread_sys'=>$su]);
