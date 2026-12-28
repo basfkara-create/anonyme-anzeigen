@@ -696,7 +696,7 @@ function renderMine(){
     :'<p class="small" style="margin:6px 0 10px">'+esc(t('ver_why'))+'</p>'+emailForm()+loginBox();
 }
 function emailForm(){
-  return '<div id="emf"><input class="in" id="em" type="email" placeholder="'+esc(t('email_ph'))+'"><button class="btn ghost" style="margin-top:8px;width:100%" onclick="emailStart()">'+esc(t('send_code'))+'</button></div>';
+  return '<div class="emf"><input class="in" type="email" autocomplete="email" placeholder="'+esc(t('email_ph'))+'"><button class="btn ghost" style="margin-top:8px;width:100%" onclick="emailStart(this)">'+esc(t('send_code'))+'</button></div>';
 }
 var LOGIN_EMAIL='';
 function loginBox(){
@@ -717,15 +717,15 @@ function loginVerify(){
   });
 }
 function doLogout(){api('logout',{}).then(function(){toast(t('logout_ok'));loadMe()})}
-function emailStart(){
-  var e=$('em').value.trim();
+function emailStart(b){
+  var box=b.closest('.emf'),e=box.querySelector('input').value.trim();
   api('email_start',{email:e}).then(function(r){
     if(!r.ok){toast(r.error);return}
-    $('emf').innerHTML='<p class="small">'+esc(t('code_sent'))+(r.debug_code?' (Test: '+r.debug_code+')':'')+'</p><input class="in" id="ec" inputmode="numeric" placeholder="'+esc(t('code_ph'))+'"><button class="btn" style="margin-top:8px;width:100%" onclick="emailVerify()">'+esc(t('confirm'))+'</button>';
+    box.innerHTML='<p class="small">'+esc(t('code_sent'))+(r.debug_code?' (Test: '+r.debug_code+')':'')+'</p><input class="in" inputmode="numeric" placeholder="'+esc(t('code_ph'))+'"><button class="btn" style="margin-top:8px;width:100%" onclick="emailVerify(this)">'+esc(t('confirm'))+'</button>';
   });
 }
-function emailVerify(){
-  api('email_verify',{code:$('ec').value}).then(function(r){
+function emailVerify(b){
+  api('email_verify',{code:b.closest('.emf').querySelector('input').value}).then(function(r){
     if(!r.ok){toast(r.error);return}
     toast(t('email_ok'));loadMe(function(){if(step===3&&$('o-post').classList.contains('on'))renderPost()});
   });
