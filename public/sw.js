@@ -5,7 +5,7 @@ function opt(d) {
   var o = { body: d.b || '', tag: d.g || 'aa', renotify: true, icon: 'icon-192.png', badge: 'badge.png', data: { u: d.u || './', k: d.k || '', g: d.g || 'aa', r: d.r ? d : null } };
   if (d.r) { o.icon = 'warn.png'; o.badge = 'badge-warn.png'; o.vibrate = [400, 150, 400, 150, 400]; }   /* Beschwerde */
   if (d.i) o.image = d.i;
-  if (d.k) { o.requireInteraction = true; o.actions = d.r ? [{ action: 'no', title: '✕ Ausblenden' }, { action: 'ok', title: '✓ In Ordnung' }] : [{ action: 'ok', title: '✓ Erlauben' }, d.n ? { action: 'no', title: '✕ Ablehnen' } : { action: 'see', title: 'Ansehen' }]; }
+  if (d.k) { o.requireInteraction = true; o.actions = d.r ? [{ action: 'no', title: d.r > 1 ? '✕ Bleibt weg' : '✕ Ausblenden' }, { action: 'ok', title: d.r > 1 ? '↩ Wiederherstellen' : '✓ In Ordnung' }] : [{ action: 'ok', title: '✓ Erlauben' }, d.n ? { action: 'no', title: '✕ Ablehnen' } : { action: 'see', title: 'Ansehen' }]; }
   return o;
 }
 /* Knopf in der Admin-Mitteilung: erledigt es, ohne die Seite zu oeffnen */

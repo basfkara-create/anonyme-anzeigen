@@ -7,6 +7,7 @@ function cfg(string $k, $d = null) { return $GLOBALS['cfg'][$k] ?? $d; }
 
 require_once __DIR__.'/push.php';
 require_once __DIR__.'/words.php';
+require_once __DIR__.'/deals.php';
 const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
 const ADULT_CAT = 'Kennenlernen 18+';
 const WALK_CAT = 'Spaziergang & Treffen';
@@ -245,10 +246,10 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
     'kind'=>$a['kind'] ?? 'biete', 'tags'=>array_values(array_filter(explode(',', (string)($a['tags'] ?? '')))),
     'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : null,
     'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
-    'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'],
+    'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'], 'renewed'=>(int)($a['renewed'] ?? 0),
     'photos'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=?'.($own ? '' : ' AND ok=1').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN)),
     'boost'=>(int)($a['boost'] ?? 0), 'mine'=>$viewerId !== null && (int)$a['user_id'] === $viewerId, 'status'=>$a['status'],
-  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode'], 'note'=>(string)($a['note'] ?? ''), 'pend'=>(int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0', [$a['id']])->fetchColumn()] + fav_stat((int)$a['id']) : ['fav'=>$viewerId !== null && isset(fav_ids($viewerId)[(int)$a['id']])]);
+  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode'], 'note'=>(string)($a['note'] ?? ''), 'pend'=>(int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0', [$a['id']])->fetchColumn()] + fav_stat((int)$a['id']) : ['fav'=>$viewerId !== null && isset(fav_ids($viewerId)[(int)$a['id']])]) + deal_view($a, $own);
 }
 
 /* ---------- Suche ---------- */
@@ -455,11 +456,20 @@ function adm_open(string $t): ?string {
 }
 function adm_check(string $t): bool { return adm_open($t) === 'login'; }
 function approve_ad(int $id, int $mx): void {
-  $was = q('SELECT status FROM ads WHERE id=?', [$id])->fetch(); if (!$was || $was['status'] === 'del') return;
+  $was = q('SELECT status FROM ads WHERE id=?', [$id])->fetch(); if (!$was) return;
+  if ($was['status'] === 'del') { q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); return; }   // vom Nutzer selbst geloescht
+  if ($h = auto_hidden($id)) {   // zu Unrecht gemeldet: verlorene Zeit zurueckgeben, Hinweis beim Nutzer entfernen
+    q('UPDATE ads SET expires=expires+? WHERE id=?', [max(0, time() - $h), $id]); q("DELETE FROM sysmsg WHERE code='ad_hidden' AND ref=?", [$id]);
+  }
   $pn = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0 AND id<=?', [$id, $mx])->fetchColumn();
   if ($was['status'] === 'hidden' || $pn) trust_approved($id);   // keine Mitteilung an den Nutzer, die Anzeige ist einfach da
   q('UPDATE adphotos SET ok=1 WHERE ad_id=? AND id<=?', [$id, $mx]); q("UPDATE ads SET status='ok', note='', sus='' WHERE id=?", [$id]);
   q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); snap_save($id);
+}
+/** Zeitpunkt, zu dem die Seite die Anzeige nach mehreren Meldungen selbst ausgeblendet hat, sonst 0 */
+function auto_hidden(int $id): int {
+  $r = q("SELECT COUNT(*) AS n, MAX(r.created) AS t FROM reports r JOIN ads a ON a.id=r.ad_id WHERE a.id=? AND a.status='hidden' AND r.status='open'", [$id])->fetch();
+  return (int)$r['n'] >= (int)cfg('report_threshold', 3) ? (int)$r['t'] : 0;
 }
 /** Zurueckgeben: unsichtbar, Nutzer soll aendern */
 function return_ad(int $id, string $why): void {
@@ -508,11 +518,11 @@ function admin_note(array $a, string $what, bool $wait): array {
 /** Mitteilung zu einer Beschwerde: gelbes Dreieck, Gruende, alle Fotos, Knoepfe In Ordnung / Ausblenden */
 function report_note(array $a): array {
   $r = q("SELECT reason, evidence FROM reports WHERE ad_id=? AND status='open' ORDER BY id DESC", [$a['id']])->fetchAll(); $n = count($r);
-  $txt = preg_replace('/\s+/u', ' ', $a['text']); $pt = price_txt($a); $x = ['r'=>1, 'n'=>1, 'k'=>adm_sign('act-'.ad_mark($a), 7 * 86400)];
+  $txt = preg_replace('/\s+/u', ' ', $a['text']); $pt = price_txt($a); $x = ['r'=>auto_hidden((int)$a['id']) ? 2 : 1, 'n'=>1, 'k'=>adm_sign('act-'.ad_mark($a), 7 * 86400)];
   if (q('SELECT 1 FROM adphotos WHERE ad_id=? LIMIT 1', [$a['id']])->fetch()) $x['i'] = 'api/index.php?a=collage&t='.rawurlencode(adm_sign('rep-'.ad_mark($a), 7 * 86400));
   $b = 'Grund: '.implode(', ', array_slice(array_unique(array_column($r, 'reason')), 0, 3))."\n";
   if (array_filter(array_column($r, 'evidence'))) $b .= "Mit Chat-Auszug, bitte antippen\n";
-  return ['⚠️ GEMELDET'.($n > 1 ? ' ('.$n.'×)' : '').($a['status'] === 'ok' ? '' : ', schon ausgeblendet'), $b.($pt !== '' ? $pt.' · ' : '').$a['city']."\n".mb_substr($txt, 0, 200).(mb_strlen($txt) > 200 ? ' … (gekürzt, bitte antippen)' : ''), $x];
+  return ['⚠️ GEMELDET'.($n > 1 ? ' ('.$n.'×)' : '').($a['status'] === 'ok' ? '' : ', automatisch ausgeblendet'), $b.($pt !== '' ? $pt.' · ' : '').$a['city']."\n".mb_substr($txt, 0, 200).(mb_strlen($txt) > 200 ? ' … (gekürzt, bitte antippen)' : ''), $x];
 }
 function admin_flush(): void {
   if (meta_get('apend') === '') return;
@@ -541,7 +551,7 @@ function purge(): void {
   // Fotos aelter als photo_keep_days loeschen (ausser als Beleg einer Meldung gesichert)
   q('DELETE FROM photos WHERE created<? AND keep=0', [$now - 86400 * (int)cfg('photo_keep_days', 90)]);
   q('DELETE FROM sysmsg WHERE created<?', [$now - 86400 * 90]);
-  ensure_fav(); q("DELETE FROM favs WHERE ad_id NOT IN (SELECT id FROM ads WHERE status<>'del')");
+  deals_purge($now); ensure_fav(); q("DELETE FROM favs WHERE ad_id NOT IN (SELECT id FROM ads WHERE status<>'del')");
   // Abgelaufene Anzeigen nach 30 Tagen loeschen, ausser sie haben offene Meldungen
   $old = q("SELECT id FROM ads WHERE expires<? AND id NOT IN (SELECT ad_id FROM reports WHERE status='open')", [$now - 86400*30])->fetchAll(PDO::FETCH_COLUMN);
   foreach ($old as $id) {

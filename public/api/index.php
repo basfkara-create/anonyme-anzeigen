@@ -21,6 +21,10 @@ try {
     case 'sys_delete': need_post(); act_sys_delete();
     case 'img':     act_img();
     case 'adimg':   act_adimg();
+    case 'deal_list':   need_post(); act_deal_list();
+    case 'deal_mark':   need_post(); act_deal_mark();
+    case 'deal_answer': need_post(); act_deal_answer();
+    case 'echt':        need_post(); act_echt();
     case 'fav':     need_post(); act_fav();
     case 'view':    need_post(); act_view();
     case 'report':  need_post(); act_report();
@@ -104,7 +108,10 @@ function act_list(): void {
     $res[] = ad_view($r, $city, $u ? (int)$u['id'] : null);
   }
   $now = time();
-  usort($res, fn($x, $y) => [($x['boost'] ?? 0) > $now ? 0 : 1, $x['km'] > 0 ? 1 : 0, $x['km']] <=> [($y['boost'] ?? 0) > $now ? 0 : 1, $y['km'] > 0 ? 1 : 0, $y['km']]);
+  $so = (string)($_GET['sort'] ?? 'new');
+  $pr = fn($x) => $x['sub'] === 'schenk' ? 0 : ($x['price'] ?? PHP_INT_MAX);   // ohne Preis: ans Ende
+  $key = $so === 'near' ? fn($x) => [$x['km'], -$x['created'], -$x['id']] : ($so === 'cheap' ? fn($x) => [$pr($x), -$x['created'], -$x['id']] : fn($x) => [-$x['created'], -$x['id'], 0]);
+  usort($res, fn($x, $y) => [($x['boost'] ?? 0) > $now ? 0 : 1, ...$key($x)] <=> [($y['boost'] ?? 0) > $now ? 0 : 1, ...$key($y)]);
   out(['ok'=>true,'ads'=>array_slice($res, 0, 100),'adult'=>adult_ok(),'radius'=>$used,'auto'=>$auto,'widened'=>$auto && $used > 10]);
 }
 
@@ -125,7 +132,7 @@ function act_me(): void {
   $ads = q("SELECT * FROM ads WHERE user_id=? AND expires>? AND status<>'del' ORDER BY created DESC", [$u['id'], time() - 86400*3])->fetchAll();
   out(['ok'=>true,'status'=>(int)$u['verified'] === 1 ? 'verified' : 'anon','email'=>$u['email'] ? preg_replace('/(^.).*(@.*$)/', '$1***$2', $u['email']) : null,
        'ads'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), $ads), 'favs'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), fav_ads((int)$u['id'])), 'adult'=>adult_ok(),
-       'trusted'=>trusted((int)$u['id']), 'limits'=>limits($u), 'unread'=>unread_total($u)]);
+       'echt'=>echt_on(), 'trusted'=>trusted((int)$u['id']), 'limits'=>limits($u), 'unread'=>unread_total($u)]);
 }
 /** Gemerkte Anzeigen, die noch online sind */
 function fav_ads(int $uid): array {
@@ -232,7 +239,7 @@ function act_post(): void {
       [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$price,$vb,$oid]);
     if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$oid]); else q('DELETE FROM adphotos WHERE ad_id=?', [$oid]);
     photo_order($keep, save_photos($oid, $proc, count($keep), !$pending), (array)($b['order'] ?? []));
-    $now = q('SELECT * FROM ads WHERE id=?', [$oid])->fetch(); $ch = ad_changes($now);
+    set_echt($oid, $cat, $b); $now = q('SELECT * FROM ads WHERE id=?', [$oid])->fetch(); $ch = ad_changes($now);
     q('UPDATE ads SET chg=? WHERE id=?', [$ch && $ch[2] ? time() : 0, $oid]);
     if ($sus !== '') { q("UPDATE ads SET status='hidden', sus=? WHERE id=?", [mb_substr($sus, 0, 60), $oid]); $pending = true; }
     if ($old['status'] === 'hidden') { q("UPDATE ads SET note='' WHERE id=?", [$oid]); $pending = true; }   // zurueckgegeben und korrigiert: wieder in die Warteschlange
@@ -245,7 +252,7 @@ function act_post(): void {
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
   q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags,sub,price,vb) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)',
     [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending || $sus !== '' ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub,$price,$vb]);
-  $newId = lastid(); if ($sus !== '') q('UPDATE ads SET sus=? WHERE id=?', [mb_substr($sus, 0, 60), $newId]);
+  $newId = lastid(); set_echt((int)$newId, $cat, $b); if ($sus !== '') q('UPDATE ads SET sus=? WHERE id=?', [mb_substr($sus, 0, 60), $newId]);
   photo_order([], save_photos($newId, $proc, 0, !$pending), (array)($b['order'] ?? [])); ping_safe((int)$newId, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : 'Neue Anzeige');
   out(['ok'=>true,'id'=>$newId,'pending'=>$pending || $sus !== '','check'=>$sus !== '']);
 }
@@ -277,6 +284,7 @@ function act_adimg(): void {
   header('Cache-Control: private, max-age=3600');
   echo base64_decode(!empty($_GET['t']) ? $p['thumb'] : $p['data']); exit;
 }
+function set_echt(int $id, string $cat, array $b): void { ensure_deals(); q('UPDATE ads SET echt=? WHERE id=?', [$cat === ADULT_CAT && echt_on() && !empty($b['echt']) ? 1 : 0, $id]); }
 function own_ad(array $u, int $id): array {
   $r = q('SELECT * FROM ads WHERE id=? AND user_id=?', [$id, $u['id']])->fetch();
   if (!$r) fail('Anzeige nicht gefunden.', 404);
@@ -290,7 +298,7 @@ function act_ad_renew(): void {
   $u = need_user(); $r = own_ad($u, (int)(body()['id'] ?? 0));
   if ($r['status'] === 'hidden' || $r['status'] === 'del') fail('Diese Anzeige kann nicht verlängert werden.');
   $lim = limits($u); $days = max(1, min((int)(body()['days'] ?? 1), $lim['maxDays']));
-  q('UPDATE ads SET expires=?, created=? WHERE id=?', [time()+86400*$days, time(), $r['id']]); out(['ok'=>true]);
+  ensure_deals(); q('UPDATE ads SET expires=?, renewed=? WHERE id=?', [time()+86400*$days, time(), $r['id']]);   // Datum der Anzeige bleibt ehrlich das alte out(['ok'=>true]);
 }
 
 /* ---------- Chat ---------- */
@@ -421,7 +429,7 @@ function act_threads(): void {
   ensure_adphotos();
   $sys = q("SELECT id, code, ref, created, seen, txt FROM sysmsg WHERE code NOT IN ('ad_ok','ad_ph') AND user_id=? ORDER BY id DESC LIMIT 30", [$uid])->fetchAll();
   $su = 0; foreach ($sys as $s) if (!(int)$s['seen']) $su++;
-  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'txt'=>$s['txt'],'ref'=>(int)$s['ref'],'title'=>strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : '','t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
+  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'txt'=>$s['txt'],'ref'=>(int)$s['ref'],'title'=>$s['code'] === 'deal' ? mb_substr((string)q('SELECT a.text FROM deals d JOIN ads a ON a.id=d.ad_id WHERE d.id=? AND d.buyer_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : (strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : ''),'t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
        'unread'=>$tot + $su,'unread_chat'=>$tot,'unread_sys'=>$su]);
 }
 function act_thread(): void {
@@ -429,8 +437,8 @@ function act_thread(): void {
   $uid = (int)$u['id']; $isB = (int)$th['buyer_id'] === $uid;
   $after = (int)($_GET['after'] ?? 0);
   $ms = q('SELECT id, sender_id, text, created, photo_id FROM messages WHERE thread_id=? AND id>? ORDER BY id LIMIT 500', [$th['id'], $after])->fetchAll();
-  ensure_sub(); ensure_price();
-  $ad = q('SELECT id, nick, text, cat, kind, status, sub, price, vb FROM ads WHERE id=?', [$th['ad_id']])->fetch();
+  ensure_sub(); ensure_price(); ensure_deals();
+  $ad = q('SELECT id, nick, text, cat, kind, status, sub, price, vb, echt FROM ads WHERE id=?', [$th['ad_id']])->fetch();
   if ($ad) { $ad['price'] = $ad['price'] === null ? null : (int)$ad['price']; $ad['vb'] = (bool)(int)$ad['vb']; }
   $out = [];
   foreach ($ms as $m) {
@@ -445,7 +453,7 @@ function act_thread(): void {
     $max = (int)end($ms)['id'];
     q('UPDATE threads SET '.($isB ? 'seen_b' : 'seen_s').'=? WHERE id=? AND '.($isB ? 'seen_b' : 'seen_s').'<?', [$max, $th['id'], $max]);
   }
-  out(['ok'=>true,'ad'=>$ad,'bnick'=>buyer_nick($th),'role'=>$isB ? 'buyer' : 'seller','gone'=>(bool)($isB ? (int)$th['del_s'] : (int)$th['del_b']),'messages'=>$out]);
+  out(['ok'=>true,'ad'=>$ad,'bnick'=>buyer_nick($th),'role'=>$isB ? 'buyer' : 'seller','gone'=>(bool)($isB ? (int)$th['del_s'] : (int)$th['del_b']),'messages'=>$out] + deal_thread($th, $ad ?: null, $isB));
 }
 function act_thread_delete(): void {
   $u = need_user(); $th = my_thread($u, (int)(body()['thread'] ?? 0));
@@ -523,7 +531,7 @@ function merge_user(int $from, int $to): void {
   ensure_push(); q("UPDATE push SET user_id=? WHERE user_id=? AND kind='user'", [$to, $from]);
   ensure_trust(); $tr = (int)q('SELECT trust FROM users WHERE id=?', [$from])->fetchColumn();
   if ($tr) { q('UPDATE users SET trust=trust+? WHERE id=?', [$tr, $to]); q('UPDATE users SET trust=0 WHERE id=?', [$from]); }
-  q('UPDATE ads SET user_id=? WHERE user_id=?', [$to, $from]); ensure_fav();
+  q('UPDATE ads SET user_id=? WHERE user_id=?', [$to, $from]); deals_merge($from, $to); ensure_fav();
   foreach (q('SELECT ad_id FROM favs WHERE user_id=?', [$from])->fetchAll(PDO::FETCH_COLUMN) as $f) { try { q('UPDATE favs SET user_id=? WHERE user_id=? AND ad_id=?', [$to, $from, $f]); } catch (Throwable $e) { /* im Konto schon gemerkt */ } }
   q('DELETE FROM favs WHERE user_id=? OR (user_id=? AND ad_id IN (SELECT id FROM ads WHERE user_id=?))', [$from, $to, $to]);
   foreach (q('SELECT id, buyer_id, seller_id FROM threads WHERE buyer_id=? OR seller_id=?', [$from, $from])->fetchAll() as $th) {
