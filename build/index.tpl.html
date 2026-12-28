@@ -606,7 +606,7 @@ function editAd(id){
 function delAd(id){if(!confirm(t('del_q')))return;api('ad_delete',{id:id}).then(function(r){toast(r.ok?t('deleted'):r.error);loadMe()})}
 
 /* ---------- Anzeige aufgeben ---------- */
-function randNick(){var w=['Fuchs','Eule','Wolke','Kiesel','Birke','Nebel','Anker','Funke','Linde','Möwe'];return w[Math.floor(Math.random()*w.length)]+Math.floor(10+Math.random()*89)}
+function randNick(){var w=['Adler','Amsel','Biber','Dachs','Delfin','Drossel','Falke','Fink','Hamster','Hase','Hecht','Igel','Iltis','Käfer','Kater','Koala','Kranich','Lachs','Libelle','Luchs','Marder','Meise','Otter','Panda','Pinguin','Rabe','Reh','Robbe','Schwan','Specht','Star','Storch','Tiger','Uhu','Wal','Wiesel','Wolf','Zebra','Ziege','Fuchs','Eule','Möwe','Hirsch','Waschbär','Bär','Dackel','Elch','Gecko','Hummel','Lama','Maulwurf','Panther','Schildkröte','Seehund','Spatz'];return w[Math.floor(Math.random()*w.length)]+Math.floor(10+Math.random()*89)}
 function isPeople(c){return c===ADULT||c===WALK}
 function openPost(){
   api('me').then(function(r){
@@ -813,12 +813,18 @@ function renderChatList(){
 
 /* ---------- Chat-Ansicht ---------- */
 function nickCol(n){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%9973;return COLORS[h%COLORS.length]}
+function pickName(){
+  var n=prompt(t('th_name'),TH.bnick);if(n===null)return;n=n.trim();
+  if(!/^[A-Za-zÄÖÜäöüßА-Яа-яІіЇїЄєҐґ0-9 _\-.]{2,20}$/.test(n)){toast(t('v_nick'));return}
+  TH.bnick=n;renderThreadHead();
+}
 function renderThreadHead(){
   var a=TH.ad||{};
   var pn=(TH.role==='seller'?TH.bnick:a.nick)||'?';
   $('th-av').style.background=nickCol(pn);$('th-av').textContent=pn.charAt(0).toUpperCase();
   $('th-name').textContent=pn;
-  $('th-sub').textContent=TH.role==='seller'?t('th_buyer'):(TH.bnick?t('th_as',TH.bnick):t('ct_buyer'));
+  $('th-sub').textContent=TH.role==='seller'?t('th_buyer'):(TH.bnick?t('th_as',TH.bnick)+(TH.id?'':' ✏️'):t('ct_buyer'));
+  $('th-sub').onclick=TH.role==='buyer'&&!TH.id?pickName:null;
   var pk=a.kind==='suche'?'<span class="tag ks">'+esc(t('k_suche'))+'</span>':(a.kind==='biete'&&!isPeople(a.cat)?'<span class="tag kb">'+esc(t('k_biete'))+'</span>':'');
   $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>'+pk+'</div><div class="pc">'+esc(a.text||'')+'</div>';
   var m='';
@@ -843,9 +849,9 @@ function closeThread(){
 function openChat(adId){
   var a=null;ADS.forEach(function(x){if(x.id===adId)a=x});if(!a)return;
   if(a.mine){toast(t('e_own'));return}
-  TH={id:null,adId:adId,role:'buyer',gone:false,ad:{nick:a.nick,text:a.text,cat:a.cat,kind:a.kind}};
+  TH={id:null,adId:adId,role:'buyer',gone:false,bnick:randNick(),ad:{nick:a.nick,text:a.text,cat:a.cat,kind:a.kind}};
   api('threads').then(function(r){
-    (r.threads||[]).forEach(function(x){if(x.ad_id===adId&&x.role==='buyer')TH.id=x.id});
+    (r.threads||[]).forEach(function(x){if(x.ad_id===adId&&x.role==='buyer'){TH.id=x.id;TH.bnick=''}});
     showThread();if(TH.id)loadMsgs(true);
   });
 }
@@ -912,7 +918,7 @@ function sendMsg(){
   var warn=/(telegram|whatsapp|\bwa\b|\btg\b|signal|@|(\d[\s\-\/().]*){8,})/i.test(v);
   var data={text:v};if(curPhoto)data.photo=curPhoto;
   sending=true;
-  var p=TH.id?api('send',Object.assign({thread:TH.id},data)):api('reply',Object.assign({ad_id:TH.adId},data)).then(function(r){if(r.ok)TH.id=r.thread;return r});
+  var p=TH.id?api('send',Object.assign({thread:TH.id},data)):api('reply',Object.assign({ad_id:TH.adId,nick:TH.bnick||''},data)).then(function(r){if(r.ok&&TH){TH.id=r.thread;renderThreadHead()}return r});
   p.then(function(r){
     sending=false;
     if(!r.ok){toast(r.error);return}

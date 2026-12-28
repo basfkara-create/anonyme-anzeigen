@@ -276,6 +276,8 @@ function act_reply(): void {
   if (!$th) {
     q('INSERT INTO threads (ad_id,buyer_id,seller_id,created,last_msg) VALUES (?,?,?,?,?)', [$id,$u['id'],$ad['user_id'],time(),time()]);
     $th = q('SELECT * FROM threads WHERE id=?', [lastid()])->fetch();
+    buyer_nick($th, clean(trim((string)(body()['nick'] ?? '')), 20));
+    $th = q('SELECT * FROM threads WHERE id=?', [$th['id']])->fetch();
   } else {
     if ((int)$th['del_s']) fail('Der Kontakt hat den Chat gelöscht.', 409);
     if ((int)$th['del_b']) q('UPDATE threads SET del_b=0 WHERE id=?', [$th['id']]);

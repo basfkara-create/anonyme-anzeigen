@@ -258,17 +258,22 @@ const SUBS = [
   'Dienste' => ['umzug'=>'Umzug & Transport', 'handwerk'=>'Handwerk & Renovierung', 'kfz'=>'Auto-Reparatur', 'putzen'=>'Reinigung & Haushalt', 'garten'=>'Gartenarbeit', 'pc'=>'Computer & Handy-Hilfe', 'lernen'=>'Unterricht & Sprachen', 'pflege'=>'Betreuung & Hilfe', 'amt'=>'Übersetzen & Formulare', 'event'=>'Feiern, Musik & Foto', 'sonst'=>'Sonstiges'],
 ];
 /* Name des Interessenten im Chat: gleicher Interessent = gleicher Name beim selben Verkaeufer, einmal gespeichert */
-const BNICKS = ['Adler','Ahorn','Amsel','Biber','Dachs','Delfin','Drossel','Falke','Fink','Hamster','Hase','Hecht','Igel','Iltis','Käfer','Kater','Koala','Kranich','Lachs','Libelle','Luchs','Marder','Meise','Otter','Panda','Pinguin','Rabe','Reh','Robbe','Schwan','Specht','Star','Storch','Tiger','Uhu','Wal','Wiesel','Wolf','Zebra','Ziege'];
+const BNICKS = ['Adler','Amsel','Biber','Dachs','Delfin','Drossel','Falke','Fink','Hamster','Hase','Hecht','Igel','Iltis','Käfer','Kater','Koala','Kranich','Lachs','Libelle','Luchs','Marder','Meise','Otter','Panda','Pinguin','Rabe','Reh','Robbe','Schwan','Specht','Star','Storch','Tiger','Uhu','Wal','Wiesel','Wolf','Zebra','Ziege','Fuchs','Eule','Möwe','Hirsch','Waschbär','Bär','Dackel','Elch','Gecko','Hummel','Lama','Maulwurf','Panther','Schildkröte','Seehund','Spatz'];
 function ensure_bnick(): void {
   static $done = false; if ($done) return; $done = true;
   try { q('SELECT bnick FROM threads LIMIT 1')->fetch(); }
   catch (Throwable $e) { try { db()->exec("ALTER TABLE threads ADD COLUMN bnick VARCHAR(20) NOT NULL DEFAULT ''"); } catch (Throwable $e2) { /* schon da */ } }
 }
-function buyer_nick(array $th): string {
+function buyer_nick(array $th, string $wish = ''): string {
   if (!empty($th['bnick'])) return $th['bnick'];
   ensure_bnick(); $n = '';
   $r = q("SELECT bnick FROM threads WHERE seller_id=? AND buyer_id=? AND bnick<>'' LIMIT 1", [$th['seller_id'], $th['buyer_id']])->fetch();
   if ($r) $n = $r['bnick'];
+  if ($n === '' && preg_match('/^[\p{L}\p{N} _\-.]{2,20}$/u', $wish)) {   // selbst gewaehlt: nicht wie der Verkaeufer oder ein anderer Interessent heissen
+    $k = mb_strtolower($wish); $ok = true;
+    foreach (q('SELECT nick AS n FROM ads WHERE user_id=? UNION SELECT bnick AS n FROM threads WHERE seller_id=?', [$th['seller_id'], $th['seller_id']])->fetchAll(PDO::FETCH_COLUMN) as $x) if (mb_strtolower((string)$x) === $k) $ok = false;
+    if ($ok) $n = $wish;
+  }
   for ($i = 0; $n === '' && $i < 30; $i++) {
     $c = BNICKS[random_int(0, count(BNICKS) - 1)].random_int(10, 99);
     if (!q('SELECT 1 FROM threads WHERE seller_id=? AND bnick=? LIMIT 1', [$th['seller_id'], $c])->fetch()) $n = $c;
