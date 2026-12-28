@@ -195,7 +195,7 @@ function act_post(): void {
     if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$oid]); else q('DELETE FROM adphotos WHERE ad_id=?', [$oid]);
     photo_order($keep, save_photos($oid, $proc, count($keep), !$pending), (array)($b['order'] ?? []));
     $now = q('SELECT * FROM ads WHERE id=?', [$oid])->fetch(); $ch = ad_changes($now);
-    q('UPDATE ads SET chg=? WHERE id=?', [$ch && $ch[0] ? time() : 0, $oid]);
+    q('UPDATE ads SET chg=? WHERE id=?', [$ch && $ch[2] ? time() : 0, $oid]);
     if ($old['status'] === 'hidden') { q("UPDATE ads SET note='' WHERE id=?", [$oid]); $pending = true; }   // zurueckgegeben und korrigiert: wieder in die Warteschlange
     if ($pending) ping_safe();   // war sie online, bleibt sie online, nur die neuen Fotos warten
     out(['ok'=>true,'id'=>$oid,'pending'=>(bool)$pending,'online'=>$old['status'] === 'ok']);

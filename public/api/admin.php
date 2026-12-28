@@ -72,7 +72,7 @@ $st = [
 ];
 $open = q("SELECT a.*, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS n FROM ads a WHERE a.id IN (SELECT ad_id FROM reports WHERE status='open') OR (a.status='hidden' AND a.note='') OR (a.status='ok' AND a.id IN (SELECT ad_id FROM adphotos WHERE ok=0)) ORDER BY (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) > 0 DESC, a.id DESC LIMIT 100")->fetchAll();
 $new = q("SELECT * FROM ads WHERE status='ok' ORDER BY id DESC LIMIT 30")->fetchAll();
-$oid = array_column($open, 'id'); $chg = array_filter(q("SELECT * FROM ads WHERE status='ok' AND chg>0 ORDER BY chg DESC LIMIT 60")->fetchAll(), fn($a) => !in_array($a['id'], $oid));
+$oid = array_column($open, 'id'); $chg = array_filter(q("SELECT * FROM ads WHERE status='ok' AND chg>0 ORDER BY chg DESC LIMIT 60")->fetchAll(), fn($a) => !in_array($a['id'], $oid) && ($c = ad_changes($a)) && $c[2]);
 $ret = q("SELECT * FROM ads WHERE status='hidden' AND note<>'' ORDER BY id DESC LIMIT 50")->fetchAll();
 $whyf = '<div style="margin:6px 0"><select name=why style="padding:8px;max-width:100%"><option value="">Grund wählen …</option>'.implode('', array_map(fn($w) => '<option>'.$h($w).'</option>', WHY)).'</select> <input name=why2 maxlength=200 placeholder="oder eigener Text" style="padding:8px;width:230px;max-width:100%"></div><button name=do value=fix style="background:#e37400;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:600">✎ Zurückgeben, bitte ändern</button>';
 $diff = function($a) { $c = ad_changes($a); return $c && $c[0] ? '<div style="background:#fff4f4;border-left:4px solid #d00;padding:6px 10px;margin:8px 0"><b>Geändert:</b><br>'.implode('<br>', $c[0]).'</div>' : ''; };

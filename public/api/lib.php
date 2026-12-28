@@ -332,7 +332,7 @@ function word_diff(string $old, string $new): string {
   }
   return implode(' ', $o);
 }
-/** [Zeilen als HTML, neue Foto-IDs] oder null, wenn nichts zu vergleichen ist */
+/** [Zeilen als HTML, neue Foto-IDs, ansehen noetig?] oder null. Ansehen nur bei neuem Text oder neuen Fotos; Preis, Ort, Name sind reine Zusatzinfo, Sortierung zaehlt nie */
 function ad_changes(array $ad): ?array {
   if (empty($ad['snap'])) return null;
   $o = json_decode($ad['snap'], true); if (!is_array($o) || !$o) return null;
@@ -343,8 +343,7 @@ function ad_changes(array $ad): ?array {
   $add = array_values(array_diff($c['ph'], $o['ph'])); $del = count(array_diff($o['ph'], $c['ph']));
   if ($add) $r[] = '<b style="color:#d00">'.count($add).' neue(s) Foto(s)</b>';
   if ($del) $r[] = $del.' Foto(s) entfernt';
-  if (!$add && !$del && $o['ph'] !== $c['ph']) $r[] = 'Fotos anders sortiert';
-  return [$r, $add];
+  return [$r, $add, $add || $o['text'] !== $c['text']];
 }
 /** Gruende, die der Admin beim Zurueckgeben oder Loeschen waehlt */
 const WHY = ['Nacktbild oder zu freizügiges Foto','Foto passt nicht zur Anzeige','Foto unscharf oder nichts zu erkennen','Fremdes Foto aus dem Internet','Kontaktdaten im Foto oder Text','Text ist unklar, bitte genauer beschreiben','Preis stimmt nicht','Falsche Kategorie','Dieser Artikel ist hier verboten','Verdacht auf Betrug'];
