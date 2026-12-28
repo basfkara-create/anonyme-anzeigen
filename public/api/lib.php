@@ -224,7 +224,7 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
   $seller = q('SELECT verified FROM users WHERE id=?', [$a['user_id']])->fetch();
   $by = (int)$a['byear'];
   return [
-    'id'=>(int)$a['id'], 'cat'=>$a['cat'], 'sub'=>(string)($a['sub'] ?? ''), 'nick'=>$a['nick'], 'g'=>$a['g'], 'want'=>$a['want'], 'age'=>$by > 0 ? age_of($by) : null,
+    'id'=>(int)$a['id'], 'cat'=>$a['cat'], 'sub'=>(string)($a['sub'] ?? ''), 'price'=>isset($a['price']) ? (int)$a['price'] : null, 'vb'=>!empty($a['vb']), 'nick'=>$a['nick'], 'g'=>$a['g'], 'want'=>$a['want'], 'age'=>$by > 0 ? age_of($by) : null,
     'kind'=>$a['kind'] ?? 'biete', 'tags'=>array_values(array_filter(explode(',', (string)($a['tags'] ?? '')))),
     'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : 0,
     'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
@@ -289,6 +289,27 @@ function ensure_sub(): void {
   try { q('SELECT sub FROM ads LIMIT 1')->fetch(); }
   catch (Throwable $e) { try { db()->exec("ALTER TABLE ads ADD COLUMN sub VARCHAR(12) NOT NULL DEFAULT ''"); } catch (Throwable $e2) { /* schon da */ } }
 }
+function ensure_price(): void {
+  static $done = false; if ($done) return; $done = true;
+  try { q('SELECT price, vb FROM ads LIMIT 1')->fetch(); }
+  catch (Throwable $e) { foreach (['price INT NULL', 'vb INT NOT NULL DEFAULT 0'] as $c) { try { db()->exec("ALTER TABLE ads ADD COLUMN $c"); } catch (Throwable $e2) { /* schon da */ } } }
+}
+/** "1.200,50 €" -> 120050 Cent, leer -> null, ungueltig -> -1 */
+function parse_price(string $s): ?int {
+  $s = preg_replace('/[\s€]|euro|eur|,-+$|,–$/iu', '', $s);
+  if ($s === '' || $s === null) return null;
+  if (preg_match('/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/', $s)) $s = str_replace('.', '', $s);
+  $s = str_replace(',', '.', $s);
+  if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $s)) return -1;
+  return (int)round((float)$s * 100);
+}
+function price_txt(array $a): string {
+  if (!isset(SUBS[$a['cat']])) return '';
+  if (($a['sub'] ?? '') === 'schenk' || (isset($a['price']) && (int)$a['price'] === 0)) return 'Zu verschenken';
+  if (!isset($a['price'])) return !empty($a['vb']) ? 'VB' : '';
+  $c = (int)$a['price'];
+  return number_format($c / 100, $c % 100 ? 2 : 0, ',', '.').' €'.(!empty($a['vb']) ? ' VB' : '');
+}
 function ensure_adphotos(): void {
   static $done = false; if ($done) return; $done = true;
   $my = cfg('driver','mysql') !== 'sqlite';
@@ -335,7 +356,7 @@ function admin_flush(): void {
   $w = q("SELECT a.*, (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) AS np, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS nr FROM ads a WHERE a.status='hidden' OR (a.status='ok' AND a.id IN (SELECT ad_id FROM reports WHERE status='open')) ORDER BY a.id DESC LIMIT 100")->fetchAll();
   if (!$w) return;
   $t = count($w)." Anzeige(n) warten auf dich:\n\n";
-  foreach (array_slice($w, 0, 15) as $a) $t .= '- '.$a['nick'].' ('.$a['cat'].', '.$a['city'].', '.(int)$a['np'].' Fotos'.((int)$a['nr'] ? ', '.(int)$a['nr'].'x GEMELDET' : '').'): '.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 80)."\n";
+  foreach (array_slice($w, 0, 15) as $a) $t .= '- '.$a['nick'].' ('.$a['cat'].', '.$a['city'].', '.(int)$a['np'].' Fotos'.((int)$a['nr'] ? ', '.(int)$a['nr'].'x GEMELDET' : '').(($pt = price_txt($a)) !== '' ? ', '.$pt : '').'): '.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 80)."\n";
   $t .= "\nPrüfen: ".rtrim((string)cfg('site_url'), '/')."/api/admin.php\n";
   send_mail((string)cfg('admin_mail', 'kaischwarzkopf@gmail.com'), count($w).' zu prüfen auf '.cfg('site_name').' ('.date('H:i').')', $t);
 }

@@ -18,6 +18,7 @@ header{position:relative;z-index:5;background:var(--bg);padding:10px 14px 6px;bo
 select,button,input,textarea{font:inherit}
 .sel{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 8px;font-size:13px;color:var(--ink);max-width:100%}
 .plw{position:relative;flex:1;min-width:0}.plw .sel{width:100%;padding:8px 12px}.pls{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:30;max-height:260px;overflow:auto}.pls button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 12px;font-size:15px;color:var(--ink);cursor:pointer}.pls span{pointer-events:none;display:block;padding:11px 12px;font-size:14px;color:var(--mute)}
+.prc{font-size:15px;color:var(--ink);white-space:nowrap;align-self:center;flex:none}.prcb{font-size:22px;font-weight:700;margin:8px 0}.prcb small{font-size:14px;font-weight:400;color:var(--mute)}.prw .seg{flex-wrap:nowrap}.prw{display:flex;gap:12px;align-items:center}.pri{position:relative;flex:1;min-width:90px}.pri .in{padding-right:30px}.pri span{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--mute)}
 .sel.flex{flex:1;min-width:0}
 .locb{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--acc)}
 .locb svg{width:18px;height:18px}
@@ -484,7 +485,7 @@ function card(a,isMine){
   var sub=[];
   if(person){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
   sub.push(a.city);sub.push(a.km?t('km',a.km):t('here'));
-  var tags='<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>';var si=subInfo(a.cat,a.sub);if(si)tags+='<span class="tag" title="'+esc(subName(si))+'">'+si[1]+'</span>';
+  var pt=priceTxt(a),tags=(pt?'<b class="prc">'+esc(pt)+'</b>':'')+'<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>';
   tags+=tagChips(a);
   if(a.status==='hidden')tags+='<span class="tag fin">'+esc(t('checking'))+'</span>';
   if(a.fin===true)tags+='<span class="tag fin">'+esc(t('fin_y'))+'</span>';
@@ -578,7 +579,7 @@ function emailVerify(b){
     toast(t('email_ok'));loadMe(function(){if(step===3&&$('o-post').classList.contains('on'))renderPost()});
   });
 }
-function renewAd(id){var d=ME.limits.maxDays;api('ad_renew',{id:id,days:d}).then(function(r){toast(r.ok?t('renewed',d):r.error);loadMe()})}
+function renewAd(id){var d=ME.limits.maxDays;api('ad_renew',{id:id,days:d}).then(function(r){toast(r.ok?t('renewed',d):r.error);loadMe();loadList()})}
 function openAd(id){
   var a=null;ADS.concat(ME.ads||[]).forEach(function(x){if(x.id===id)a=x});if(!a)return;
   var mine=false;(ME.ads||[]).forEach(function(x){if(x.id===id)mine=true});
@@ -588,7 +589,8 @@ function openAd(id){
   var h='<h2>'+esc(a.nick)+(a.ver?' <span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</h2><p class="lead">'+esc(sub.join(' · '))+'</p>';
   fu.forEach(function(u,i){h+='<img class="bigph" loading="lazy" src="'+u+'" alt="" onclick="lbOpen(\''+all+'\')">'});
   h+='<div class="txt" style="font-size:16px;-webkit-line-clamp:unset;display:block">'+esc(a.text).replace(/\n/g,'<br>')+'</div>';
-  var si=subInfo(a.cat,a.sub);
+  var si=subInfo(a.cat,a.sub),pt=priceTxt(a);
+  if(pt)h+='<div class="prcb">'+esc(pt)+(a.price>0&&!a.vb?' <small>'+esc(t('pr_fix'))+'</small>':'')+'</div>';
   h+='<div class="tags">'+(si?'<span class="tag">'+si[1]+' '+esc(subName(si))+'</span>':'')+'<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>'+tagChips(a)+'</div>';
   h+=mine?'<div class="foot"><button class="btn ghost" onclick="closeO(\'o-ad\');editAd('+id+')">'+esc(t('edit'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');renewAd('+id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');delAd('+id+')">'+esc(t('del'))+'</button></div>':
     '<div class="foot"><button class="btn" onclick="closeO(\'o-ad\');openChat('+id+')">'+esc(t('reply'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');openRep('+id+')">'+esc(t('report'))+'</button></div>';
@@ -597,11 +599,11 @@ function openAd(id){
 }
 function editAd(id){
   var a=null;ME.ads.forEach(function(x){if(x.id===id)a=x});if(!a)return;
-  draft={edit:id,cat:a.cat,sub:a.sub||'',subMan:!!a.sub,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),old:(a.photos||[]).slice(),photos:[]};
+  draft={edit:id,cat:a.cat,sub:a.sub||'',subMan:!!a.sub,price:a.price===null||a.price===undefined?'':(a.price/100).toLocaleString('de-DE',{minimumFractionDigits:a.price%100?2:0}),vb:!!a.vb,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),old:(a.photos||[]).slice(),photos:[]};
   if(a.fin!==null&&typeof a.fin!=='undefined')draft.fin=a.fin;
   step=1;$('postsheet').scrollTop=0;renderPost();openO('o-post');
 }
-function delAd(id){if(!confirm(t('del_q')))return;api('ad_delete',{id:id}).then(function(r){toast(r.ok?t('deleted'):r.error);loadMe()})}
+function delAd(id){if(!confirm(t('del_q')))return;api('ad_delete',{id:id}).then(function(r){toast(r.ok?t('deleted'):r.error);if(r.ok){ADS=ADS.filter(function(x){return x.id!==id});ME.ads=ME.ads.filter(function(x){return x.id!==id});renderMine()}loadMe();loadList()})}
 
 /* ---------- Anzeige aufgeben ---------- */
 function randNick(){var w=['Adler','Amsel','Biber','Dachs','Delfin','Drossel','Falke','Fink','Hamster','Hase','Hecht','Igel','Iltis','Käfer','Kater','Koala','Kranich','Lachs','Libelle','Luchs','Marder','Meise','Otter','Panda','Pinguin','Rabe','Reh','Robbe','Schwan','Specht','Star','Storch','Tiger','Uhu','Wal','Wiesel','Wolf','Zebra','Ziege','Fuchs','Eule','Möwe','Hirsch','Waschbär','Bär','Dackel','Elch','Gecko','Hummel','Lama','Maulwurf','Panther','Schildkröte','Seehund','Spatz'];return w[Math.floor(Math.random()*w.length)]+Math.floor(10+Math.random()*89)}
@@ -630,13 +632,31 @@ function guessSub(txt,prefer,only){
   })});
   return best;
 }
+/* ---------- Preis ---------- */
+function priceTxt(a){
+  if(!SUBS[a.cat])return '';
+  if(a.sub==='schenk'||a.price===0)return t('pr_free');
+  if(a.price===null||a.price===undefined)return a.vb?t('pr_vb'):'';
+  return (a.price/100).toLocaleString('de-DE',{minimumFractionDigits:a.price%100?2:0,maximumFractionDigits:2})+' €'+(a.vb?' '+t('pr_vb'):'');
+}
+function priceCents(s){
+  s=String(s||'').replace(/[\s€]|euro|eur|,-+$/gi,'');if(!s)return null;
+  if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s))s=s.replace(/\./g,'');
+  s=s.replace(',','.');return /^\d{1,7}(\.\d{1,2})?$/.test(s)?Math.round(parseFloat(s)*100):-1;
+}
+function vbSeg(){return [[0,'pr_fix'],[1,'pr_vb']].map(function(o){return '<button type="button" class="'+(!!draft.vb===!!o[0]?'on':'')+'" onclick="draft.vb=!!'+o[0]+';$(\'pvb\').innerHTML=vbSeg()">'+esc(t(o[1]))+'</button>'}).join('')}
+function priceRow(){
+  return '<div id="prow"'+(draft.sub==='schenk'?' style="display:none"':'')+'><label class="f">'+esc(t('pr_l'))+'</label><div class="prw"><div class="pri"><input class="in" id="price" inputmode="decimal" maxlength="12" placeholder="'+esc(t('pr_ph'))+'" value="'+esc(draft.price||'')+'" oninput="draft.price=this.value"><span>€</span></div><div class="seg" id="pvb">'+vbSeg()+'</div></div></div>';
+}
+function priceShow(){var e=$('prow');if(e)e.style.display=draft.sub==='schenk'?'none':''}
 function autoSub(){
   if(!SUBS[draft.cat]||draft.subMan)return;
   var g=guessSub(draft.text,draft.cat,draft.edit?draft.cat:null);
   if(g){draft.cat=g[0];draft.sub=g[1]}else draft.sub='sonst';
+  priceShow();
   var e=$('psub');if(e){e.value=draft.cat+'|'+draft.sub;$('psubn').textContent=draft.text.trim().length<4?t('sub_wait'):t('sub_auto')}
 }
-function pickSub(v){var x=v.split('|');draft.cat=x[0];draft.sub=x[1];draft.subMan=true;$('psubn').textContent=t('sub_man')}
+function pickSub(v){setTimeout(priceShow,0);var x=v.split('|');draft.cat=x[0];draft.sub=x[1];draft.subMan=true;$('psubn').textContent=t('sub_man')}
 function subPicker(){
   var cs=draft.edit?[draft.cat]:['Waren','Dienste'];
   return '<select class="in" id="psub" onchange="pickSub(this.value)">'+cs.map(function(c){return '<optgroup label="'+esc(t(CATKEY[c]))+'">'+SUBS[c].map(function(x){return '<option value="'+c+'|'+x[0]+'"'+(draft.cat===c&&draft.sub===x[0]?' selected':'')+'>'+x[1]+' '+esc(subName(x))+'</option>'}).join('')+'</optgroup>'}).join('')+'</select><p class="small" id="psubn" style="margin-top:6px">'+esc(draft.subMan?t('sub_man'):(draft.text||'').trim().length<4?t('sub_wait'):t('sub_auto'))+'</p>';
@@ -653,7 +673,7 @@ function renderEdit(){
   var pp=isPeople(draft.cat),top=$('postsheet').scrollTop,h='<h2>'+esc(t('edit_t'))+'</h2>';
   h+='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
   h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>';
-  if(SUBS[draft.cat])h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker();
+  if(SUBS[draft.cat])h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()+priceRow();
   h+='<label class="f">'+esc(t('p_region'))+'</label><div class="plw"><input class="in" id="pcity" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="'+esc(t('plz_ph'))+'"></div>';
   if(pp){
     h+='<label class="f">'+esc(t('p_iam'))+'</label>'+seg('g',[['m',t('g_m')],['w',t('g_w')],['d',t('g_d')]]);
@@ -679,7 +699,8 @@ function stepErr(n){
     if(draft.cat===ADULT&&typeof draft.fin==='undefined')return 'v_fin';
     return null;
   }
-  return localBad((draft.text||'').trim());
+  var lb=localBad((draft.text||'').trim());if(lb)return lb;
+  return SUBS[draft.cat]&&draft.sub!=='schenk'&&priceCents(draft.price)===-1?'v_price':null;
 }
 function renderPost(){
   if(draft.edit){step=1;renderEdit();return}
@@ -703,7 +724,7 @@ function renderPost(){
   if(step===2){
     h+='<h2>'+esc(t('p_text_t'))+'</h2><p class="lead">'+esc(t('p_text_l'))+'</p>';
     h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>';
-    if(SUBS[draft.cat]){autoSub();h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()}
+    if(SUBS[draft.cat]){autoSub();h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()+priceRow()}
     h+='<label class="f">'+esc(t('p_region'))+'</label><div class="plw"><input class="in" id="pcity" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="'+esc(t('plz_ph'))+'"></div>';
     h+='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
     h+='<div class="foot"><button class="btn ghost" onclick="step=1;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
@@ -722,7 +743,7 @@ function renderPost(){
   }
   if(step===4){
     var pp=isPeople(draft.cat);
-    var a={id:0,cat:draft.cat,sub:draft.sub,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,pv:(draft.photos||[]),photos:(draft.old||[]),fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
+    var a={id:0,cat:draft.cat,sub:draft.sub,price:priceCents(draft.price),vb:!!draft.vb,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,pv:(draft.photos||[]),photos:(draft.old||[]),fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
     h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*<\/div><\/div>$/,'</div>')+'</div>';
     h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t('p_consent'))+'</label>';
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
@@ -766,7 +787,7 @@ function nextPost(){
 }
 function publish(){
   $('pub').disabled=true;var pp=isPeople(draft.cat);
-  api('post',{cat:draft.cat,sub:SUBS[draft.cat]?draft.sub:'',kind:/(^|[^a-zа-яіїє])(suche|gesucht|kaufe|ankauf|ищу|куплю|шукаю)([^a-zа-яіїє]|$)/i.test(draft.text)&&!/verkauf|biete|прода|пропон/i.test(draft.text)?'suche':'biete',g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,photos:draft.photos||[],keep_photos:draft.old||[],consent:true}).then(function(r){
+  api('post',{cat:draft.cat,sub:SUBS[draft.cat]?draft.sub:'',price:SUBS[draft.cat]?(draft.price||''):'',vb:!!draft.vb,kind:/(^|[^a-zа-яіїє])(suche|gesucht|kaufe|ankauf|ищу|куплю|шукаю)([^a-zа-яіїє]|$)/i.test(draft.text)&&!/verkauf|biete|прода|пропон/i.test(draft.text)?'suche':'biete',g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,photos:draft.photos||[],keep_photos:draft.old||[],consent:true}).then(function(r){
     if(!r.ok){$('pub').disabled=false;toast(r.error);if(r.need_adult){fillYears();openO('o-age')}return}
     closeO('o-post');setRegion(draft.city);
     tab=draft.cat===ADULT?ADULT:'';kind='';fSub='';
@@ -821,7 +842,7 @@ function renderThreadHead(){
   $('th-name').textContent=pn;
   $('th-sub').textContent=TH.role==='seller'?t('th_buyer'):(TH.bnick?t('th_as',TH.bnick)+(TH.id?'':' ✏️'):t('ct_buyer'));
   $('th-sub').onclick=TH.role==='buyer'&&!TH.id?pickName:null;
-  $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span></div><div class="pc">'+esc(a.text||'')+'</div>';
+  $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>'+(priceTxt(a)?'<b class="prc">'+esc(priceTxt(a))+'</b>':'')+'</div><div class="pc">'+esc(a.text||'')+'</div>';
   var m='';
   if(TH.adId)m+='<button onclick="toggleMenu();closeThread();openRep('+TH.adId+')">'+esc(t('m_report'))+'</button>';
   m+='<button onclick="toggleMenu();openO(\'o-ext\')">'+esc(t('m_tg'))+'</button>';
