@@ -208,6 +208,7 @@ function send_mail(string $to, string $subject, string $text): void {
 }
 function age_of(int $byear): int { return (int)date('Y') - $byear; }
 function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array {
+  ensure_adphotos();
   $seller = q('SELECT verified FROM users WHERE id=?', [$a['user_id']])->fetch();
   $by = (int)$a['byear'];
   return [
@@ -216,6 +217,7 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
     'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : 0,
     'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
     'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'],
+    'photos'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=? ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN)),
     'boost'=>(int)($a['boost'] ?? 0), 'mine'=>$viewerId !== null && (int)$a['user_id'] === $viewerId, 'status'=>$a['status'],
   ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode']] : []);
 }
@@ -240,6 +242,23 @@ function search_match(string $hay, string $query): bool {
 }
 
 /* ---------- Fotos ---------- */
+const MAX_PHOTOS = 10;
+function ensure_adphotos(): void {
+  static $done = false; if ($done) return; $done = true;
+  $my = cfg('driver','mysql') !== 'sqlite';
+  $pk = $my ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+  $big = $my ? 'MEDIUMTEXT' : 'TEXT';
+  try {
+    db()->exec("CREATE TABLE IF NOT EXISTS adphotos (id $pk, ad_id INT NOT NULL, pos INT NOT NULL DEFAULT 0, data $big NOT NULL, thumb $big NOT NULL, created INT NOT NULL".($my ? ', INDEX idx_adphotos_ad (ad_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ')'));
+    if (!$my) db()->exec('CREATE INDEX IF NOT EXISTS idx_adphotos_ad ON adphotos (ad_id)');
+  } catch (Throwable $e) { /* schon da */ }
+}
+function photo_thumb(string $jpeg): string {
+  $im = @imagecreatefromstring($jpeg); if (!$im) return $jpeg;
+  $w = imagesx($im); $h = imagesy($im); $s = min(1, 480 / max($w, $h));
+  if ($s < 1) { $n = imagescale($im, (int)round($w * $s), (int)round($h * $s)); if ($n) { imagedestroy($im); $im = $n; } }
+  ob_start(); imagejpeg($im, null, 75); $o = (string)ob_get_clean(); imagedestroy($im); return $o;
+}
 function photo_process(string $b64): string {
   if (!function_exists('imagecreatefromstring')) fail('Fotos sind auf diesem Server nicht verfügbar.', 503);
   $b64 = preg_replace('~^data:[^,]*,~', '', $b64) ?? '';
@@ -260,6 +279,7 @@ function photo_process(string $b64): string {
 }
 
 function purge(): void {
+  ensure_adphotos();
   $now = time();
   $last = (int)(q("SELECT v FROM meta WHERE k='purge'")->fetchColumn() ?: 0);
   if ($last > $now - 21600) return;
@@ -279,6 +299,6 @@ function purge(): void {
   foreach ($old as $id) {
     $th = q('SELECT id FROM threads WHERE ad_id=?', [$id])->fetchAll(PDO::FETCH_COLUMN);
     foreach ($th as $tid) { q('DELETE FROM messages WHERE thread_id=?', [$tid]); q('DELETE FROM photos WHERE thread_id=? AND keep=0', [$tid]); }
-    q('DELETE FROM threads WHERE ad_id=?', [$id]); q('DELETE FROM reports WHERE ad_id=?', [$id]); q('DELETE FROM ads WHERE id=?', [$id]);
+    q('DELETE FROM threads WHERE ad_id=?', [$id]); q('DELETE FROM reports WHERE ad_id=?', [$id]); q('DELETE FROM adphotos WHERE ad_id=?', [$id]); q('DELETE FROM ads WHERE id=?', [$id]);
   }
 }

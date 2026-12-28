@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:#dcd8cf;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
 #app{max-width:430px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:84px}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 14px 6px;border-bottom:1px solid var(--line)}
+header{position:relative;z-index:5;background:var(--bg);padding:10px 14px 6px;border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .logo{font-weight:800;font-size:16px;letter-spacing:-.3px;white-space:nowrap}
 .logo span{color:var(--acc)}
@@ -62,6 +62,7 @@ main{padding:10px 14px}
 .btn.big{width:100%;padding:13px;font-size:16px}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .link{background:none;border:0;color:var(--mute);font-size:13px;cursor:pointer;text-decoration:underline;margin-left:auto}
+.totop{position:fixed;bottom:74px;left:50%;margin-left:150px;width:46px;height:46px;border-radius:23px;border:0;background:var(--acc);color:#fff;font-size:22px;box-shadow:0 3px 12px rgba(0,0,0,.3);z-index:7;display:none;cursor:pointer}.totop.on{display:block}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px 12px;z-index:6}
 nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);cursor:pointer;min-width:64px;position:relative}
 nav button.on{color:var(--acc);font-weight:700}
@@ -91,6 +92,8 @@ textarea.in{min-height:96px;resize:vertical}
 .steps i.on{background:var(--acc)}
 .foot{display:flex;gap:8px;margin-top:16px}
 .foot .btn{flex:1}
+.gal{display:flex;gap:6px;overflow-x:auto;margin:8px 0 2px;-webkit-overflow-scrolling:touch}.gal img{height:120px;width:auto;max-width:70%;border-radius:10px;flex:0 0 auto;object-fit:cover;cursor:zoom-in;background:#eee}
+.pk{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.pt{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;background:#eee}.pt img{width:100%;height:100%;object-fit:cover}.pt button{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:11px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:22px;padding:0}.pt.add{display:flex;align-items:center;justify-content:center;border:2px dashed var(--acc);color:var(--acc);font-size:30px;cursor:pointer}
 .prev{background:#fff;border:1px dashed var(--acc);border-radius:14px;padding:12px;margin-top:6px}
 .warnbox{background:#fff1f0;border:1px solid #f5c2c0;color:#7f1d1d;border-radius:12px;padding:12px;font-size:14px;line-height:1.45;margin:10px 0}
 .page{display:none}.page.on{display:block}
@@ -207,7 +210,8 @@ textarea.in{min-height:96px;resize:vertical}
 
   <div class="legal"><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="regeln.html">Regeln</a><div class="small" id="legalnote" style="margin-top:2px"></div></div>
 
-  <nav>
+  <button class="totop" id="totop" aria-label="Nach oben" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+<nav>
     <button id="n-feed" class="on" onclick="go('feed')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span id="nl-feed"></span></button>
     <button id="n-chat" onclick="go('chat')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="nl-chat"></span><span class="bdg" id="nbadge"></span></button>
     <button id="n-plus" onclick="openPost()"><div class="plus">+</div></button>
@@ -299,7 +303,7 @@ imp_t:'Ohne E-Mail erkennt dich die Seite nur an diesem Browser. Leerst du ihn, 
 status:'Status:',anon:'Anonym',verified_s:'Verifiziert ({0})',ver_ok:'Anmeldung auf jedem Gerät möglich. Bis 30 Tage Laufzeit, bis zu 5 Anzeigen pro Tag, Benachrichtigung per E-Mail.',
 login_hint:'Schon ein Konto? Mit deiner E-Mail anmelden, ohne Passwort.',login_btn:'Code zum Anmelden senden',login_sent:'Wenn zu dieser Adresse ein Konto besteht, haben wir einen Code geschickt. Schau auch im Spam-Ordner nach.',login_go:'Anmelden',login_ok:'Angemeldet. Deine Anzeigen und Chats sind wieder da.',logout:'Abmelden',logout_ok:'Abgemeldet.',e_email_taken:'Diese E-Mail gehört schon zu einem Konto. Bitte unter „Anmelden“ einloggen.',ver_why:'Optional: Wenn deine Anzeigen und Chats nicht verloren gehen sollen (z. B. bei neuem Handy), bestätige deine E-Mail. Dann kannst du dich auf jedem Gerät wieder anmelden. Dazu: längere Laufzeit, mehr Anzeigen pro Tag und das Zeichen „Verifiziert“. Deine Adresse sieht niemand.',
 email_ph:'deine@email.de',send_code:'Code senden',code_sent:'Wir haben dir einen Code geschickt. Schau auch im Spam-Ordner nach.',code_ph:'6-stelliger Code',confirm:'Bestätigen',email_ok:'E-Mail bestätigt.',
-renewed:'Verlängert um {0} Tage',edit:'Bearbeiten',edited:'Anzeige gespeichert',p_save:'Speichern',deleted:'Anzeige gelöscht',del_q:'Anzeige wirklich löschen?',
+renewed:'Verlängert um {0} Tage',edit:'Bearbeiten',ph_t:'Fotos (bis zu 10)',ph_note:'{0} von 10 Fotos. Anzeigen mit neuen Fotos werden kurz geprüft, bevor sie erscheinen. Keine Nacktbilder.',ph_max:'Höchstens 10 Fotos',ph_pending:'Gespeichert. Die Fotos werden kurz geprüft, dann erscheint die Anzeige.',edited:'Anzeige gespeichert',p_save:'Speichern',deleted:'Anzeige gelöscht',del_q:'Anzeige wirklich löschen?',
 p_what:'Was möchtest du aufgeben?',p_lead:'Kein Konto nötig. Du zeigst nur, was du selbst angibst.',p_kind:'Ich möchte',p_biete:'Etwas anbieten',p_suche:'Etwas suchen',p_cat:'Kategorie',
 p_iam:'Ich bin',p_seek:'Ich suche',p_nick:'Dein Spitzname',p_year:'Geburtsjahr',p_year_note:'Auf der Anzeige erscheint nur dein Alter, kein genaues Datum.',
 p_tags:'Worum geht es? (bis zu 4)',p_fin:'Finanzielles Interesse',p_fin_n:'Ohne finanzielles Interesse',p_fin_y:'Mit finanziellem Interesse',
@@ -363,7 +367,7 @@ imp_t:'Без e-mail сайт впізнає тебе лише в цьому б�
 status:'Статус:',anon:'Анонімно',verified_s:'Верифіковано ({0})',ver_ok:'Можна увійти з будь-якого пристрою. До 30 днів, до 5 оголошень на день, сповіщення на e-mail.',
 login_hint:'Уже є акаунт? Увійди за e-mail, без пароля.',login_btn:'Надіслати код для входу',login_sent:'Якщо для цієї адреси є акаунт, ми надіслали код. Перевір і папку «Спам».',login_go:'Увійти',login_ok:'Вхід виконано. Твої оголошення й чати на місці.',logout:'Вийти',logout_ok:'Ти вийшов.',e_email_taken:'Цей e-mail уже привʼязано до акаунта. Увійди через «Увійти».',ver_why:'Необов’язково. Якщо не хочеш втратити оголошення й чати (наприклад, після зміни телефона), підтверди e-mail: тоді зможеш увійти на будь-якому пристрої. Також: довший термін, більше оголошень на день, позначка «Верифіковано». Твою адресу ніхто не бачить.',
 email_ph:'твоя@пошта.de',send_code:'Надіслати код',code_sent:'Ми надіслали тобі код. Перевір і папку «Спам».',code_ph:'6-значний код',confirm:'Підтвердити',email_ok:'E-mail підтверджено.',
-renewed:'Продовжено на {0} дн.',edit:'Редагувати',edited:'Оголошення збережено',p_save:'Зберегти',deleted:'Оголошення видалено',del_q:'Справді видалити оголошення?',
+renewed:'Продовжено на {0} дн.',edit:'Редагувати',ph_t:'Фото (до 10)',ph_note:'{0} з 10 фото. Оголошення з новими фото перевіряються перед публікацією. Без голих фото.',ph_max:'Максимум 10 фото',ph_pending:'Збережено. Фото перевіряються, потім оголошення з’явиться.',edited:'Оголошення збережено',p_save:'Зберегти',deleted:'Оголошення видалено',del_q:'Справді видалити оголошення?',
 p_what:'Що хочеш подати?',p_lead:'Обліковий запис не потрібен. Ти показуєш лише те, що вкажеш сам(а).',p_kind:'Я хочу',p_biete:'Щось запропонувати',p_suche:'Щось знайти',p_cat:'Категорія',
 p_iam:'Я',p_seek:'Я шукаю',p_nick:'Твій нік',p_year:'Рік народження',p_year_note:'В оголошенні буде лише твій вік, без точної дати.',
 p_tags:'Про що йдеться? (до 4)',p_fin:'Фінансовий інтерес',p_fin_n:'Без фінансового інтересу',p_fin_y:'З фінансовим інтересом',
@@ -427,7 +431,7 @@ imp_t:'Без e-mail сайт узнаёт тебя только в этом б�
 status:'Статус:',anon:'Анонимно',verified_s:'Верифицирован ({0})',ver_ok:'Можно войти с любого устройства. До 30 дней, до 5 объявлений в день, уведомления на e-mail.',
 login_hint:'Уже есть аккаунт? Войди по e-mail, без пароля.',login_btn:'Отправить код для входа',login_sent:'Если для этого адреса есть аккаунт, мы отправили код. Загляни и в папку «Спам».',login_go:'Войти',login_ok:'Вход выполнен. Твои объявления и чаты на месте.',logout:'Выйти',logout_ok:'Ты вышел.',e_email_taken:'Этот e-mail уже привязан к аккаунту. Войди через «Войти».',ver_why:'Необязательно. Если не хочешь потерять объявления и чаты (например, при смене телефона), подтверди e-mail: тогда сможешь войти на любом устройстве. Ещё: дольше срок, больше объявлений в день, значок «Верифицирован». Твой адрес никто не видит.',
 email_ph:'твой@адрес.de',send_code:'Отправить код',code_sent:'Мы отправили тебе код. Загляни и в папку «Спам».',code_ph:'6-значный код',confirm:'Подтвердить',email_ok:'E-mail подтверждён.',
-renewed:'Продлено на {0} дн.',edit:'Изменить',edited:'Объявление сохранено',p_save:'Сохранить',deleted:'Объявление удалено',del_q:'Точно удалить объявление?',
+renewed:'Продлено на {0} дн.',edit:'Изменить',ph_t:'Фото (до 10)',ph_note:'{0} из 10 фото. Объявления с новыми фото проверяются перед публикацией. Без обнажёнки.',ph_max:'Максимум 10 фото',ph_pending:'Сохранено. Фото проверяются, потом объявление появится.',edited:'Объявление сохранено',p_save:'Сохранить',deleted:'Объявление удалено',del_q:'Точно удалить объявление?',
 p_what:'Что хочешь подать?',p_lead:'Аккаунт не нужен. Ты показываешь только то, что сам(а) укажешь.',p_kind:'Я хочу',p_biete:'Что-то предложить',p_suche:'Что-то найти',p_cat:'Категория',
 p_iam:'Я',p_seek:'Я ищу',p_nick:'Твой ник',p_year:'Год рождения',p_year_note:'В объявлении будет только твой возраст, без точной даты.',
 p_tags:'О чём речь? (до 4)',p_fin:'Финансовый интерес',p_fin_n:'Без финансового интереса',p_fin_y:'С финансовым интересом',
@@ -618,8 +622,16 @@ function card(a,isMine){
   var acts=isMine?
     '<button class="btn ghost" onclick="editAd('+a.id+')">'+esc(t('edit'))+'</button><button class="btn ghost" onclick="renewAd('+a.id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="delAd('+a.id+')">'+esc(t('del'))+'</button>':
     '<button class="btn" onclick="openChat('+a.id+')">'+esc(t('reply'))+'</button><button class="link" onclick="openRep('+a.id+')">'+esc(t('report'))+'</button>';
-  return '<div class="card'+(isMine?' my':'')+'"><div class="row"><div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div><div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div></div></div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div><div class="act">'+acts+'</div></div>';
+  return '<div class="card'+(isMine?' my':'')+'"><div class="row"><div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div><div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div></div></div>'+gallery(a)+'<div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div><div class="act">'+acts+'</div></div>';
 }
+function gallery(a){
+  var th=[],fu=[];
+  (a.photos||[]).forEach(function(i){th.push('api/index.php?a=adimg&t=1&id='+i);fu.push('api/index.php?a=adimg&id='+i)});
+  (a.pv||[]).forEach(function(d){th.push(d);fu.push('')});
+  if(!th.length)return '';
+  return '<div class="gal">'+th.map(function(s,i){return '<img src="'+s+'" alt="" loading="lazy"'+(fu[i]?' onclick="lbOpen(this.getAttribute(\'data-f\'))" data-f="'+fu[i]+'"':'')+' onerror="this.style.display=\'none\'">'}).join('')+'</div>';
+}
+function lbOpen(u){$('lbimg').src=u;openO('o-lb')}
 
 /* ---------- Beispiel-Anzeigen (nur wenn leer, ohne Filter) ---------- */
 var EXKEY={'Waren':'ex_Waren','Dienste':'ex_Dienste','Spaziergang & Treffen':'ex_walk','Kennenlernen 18+':'ex_adult'};
@@ -715,7 +727,7 @@ function emailVerify(){
 function renewAd(id){var d=ME.limits.maxDays;api('ad_renew',{id:id,days:d}).then(function(r){toast(r.ok?t('renewed',d):r.error);loadMe()})}
 function editAd(id){
   var a=null;ME.ads.forEach(function(x){if(x.id===id)a=x});if(!a)return;
-  draft={edit:id,cat:a.cat,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice()};
+  draft={edit:id,cat:a.cat,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),old:(a.photos||[]).slice(),photos:[]};
   if(a.fin!==null&&typeof a.fin!=='undefined')draft.fin=a.fin;
   step=1;renderPost();openO('o-post');
 }
@@ -763,6 +775,7 @@ function renderPost(){
     h+='<h2>'+esc(t('p_text_t'))+'</h2><p class="lead">'+esc(t('p_text_l'))+'</p>';
     h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value">'+esc(draft.text||'')+'</textarea>';
     h+='<label class="f">'+esc(t('p_region'))+'</label><select class="in" onchange="draft.city=this.value">'+CITIES.map(function(c){return '<option'+(c.n===draft.city?' selected':'')+'>'+esc(c.n)+'</option>'}).join('')+'</select>';
+    h+='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
     h+='<div class="foot"><button class="btn ghost" onclick="step=1;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
   }
   if(step===3){
@@ -779,12 +792,26 @@ function renderPost(){
   }
   if(step===4){
     var pp=isPeople(draft.cat);
-    var a={id:0,cat:draft.cat,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
+    var a={id:0,cat:draft.cat,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,pv:(draft.photos||[]),photos:(draft.old||[]),fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
     h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*?<\/div><\/div>$/,'</div>')+'</div>';
     h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t('p_consent'))+'</label>';
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
   }
   s.innerHTML=h;
+}
+function photoPicker(){
+  var n=(draft.old||[]).length+(draft.photos||[]).length,h='<div class="pk">';
+  (draft.old||[]).forEach(function(i,k){h+='<div class="pt"><img src="api/index.php?a=adimg&t=1&id='+i+'" alt=""><button type="button" onclick="rmPhoto(0,'+k+')">✕</button></div>'});
+  (draft.photos||[]).forEach(function(d,k){h+='<div class="pt"><img src="'+d+'" alt=""><button type="button" onclick="rmPhoto(1,'+k+')">✕</button></div>'});
+  if(n<10)h+='<label class="pt add"><input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(this.files)">+</label>';
+  return h+'</div><p class="small">'+esc(t('ph_note',n))+'</p>';
+}
+function rmPhoto(isNew,k){(isNew?draft.photos:draft.old).splice(k,1);renderPost()}
+function addPhotos(files){
+  var room=10-(draft.old||[]).length-(draft.photos||[]).length,list=Array.prototype.slice.call(files).slice(0,Math.max(0,room));
+  if(!list.length)return;if(files.length>list.length)toast(t('ph_max'));
+  draft.photos=draft.photos||[];
+  list.reduce(function(p,f){return p.then(function(){return compress(f,500000).then(function(d){draft.photos.push(d)},function(){toast(t('e_photo'))})})},Promise.resolve()).then(renderPost);
 }
 function opt(v,ti,body){return '<div class="opt'+(draft.reply===v?' on':'')+'" onclick="draft.reply=\''+v+'\';if(draft.days>maxDays())draft.days=3;renderPost()"><b>'+esc(ti)+'</b>'+body+'</div>'}
 function localBad(x){
@@ -815,12 +842,12 @@ function nextPost(){
 }
 function publish(){
   $('pub').disabled=true;var pp=isPeople(draft.cat);
-  api('post',{cat:draft.cat,kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,consent:true}).then(function(r){
+  api('post',{cat:draft.cat,kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,photos:draft.photos||[],keep_photos:draft.old||[],consent:true}).then(function(r){
     if(!r.ok){$('pub').disabled=false;toast(r.error);if(r.need_adult){fillYears();openO('o-age')}return}
     closeO('o-post');$('region').value=draft.city;
     tab=draft.cat===ADULT?ADULT:'';kind='';
     renderTabs();loadList();loadMe();
-    toast(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail')));
+    toast(r.pending?t('ph_pending'):(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail'))));
   });
 }
 
@@ -938,7 +965,7 @@ function delThread(){
   api('thread_delete',{thread:TH.id}).then(function(r){if(!r.ok){toast(r.error);return}toast(t('chat_deleted'));closeThread()});
 }
 /* Foto: auf dem Geraet verkleinern (entfernt auch Standort-Daten) */
-function compress(file){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var m=1280,w=im.width,h=im.height,s=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>1200000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
+function compress(file,lim){lim=lim||1200000;return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var m=1280,w=im.width,h=im.height,s=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>lim&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 var photoOk=false;
 function pickPhoto(inp){
   var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
@@ -1011,6 +1038,7 @@ api('cities').then(function(r){
   loadList();pollBadge();
   clearInterval(badgeT);badgeT=setInterval(function(){if(!TH)pollBadge();if($('p-chat').classList.contains('on')&&!TH)loadChatList()},30000);
 });
+window.addEventListener('scroll',function(){var b=document.getElementById('totop');if(b)b.classList.toggle('on',window.scrollY>400)},{passive:true});
 </script>
 </body>
 </html>

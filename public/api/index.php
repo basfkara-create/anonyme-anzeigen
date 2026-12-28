@@ -19,6 +19,7 @@ try {
     case 'thread_delete': need_post(); act_thread_delete();
     case 'sys_seen': need_post(); act_sys_seen();
     case 'img':     act_img();
+    case 'adimg':   act_adimg();
     case 'report':  need_post(); act_report();
     case 'email_start':  need_post(); act_email_start();
     case 'email_verify': need_post(); act_email_verify();
@@ -144,6 +145,7 @@ function act_post(): void {
     if (($b['cat'] ?? '') !== $old['cat']) fail('Die Kategorie kann nicht geändert werden.');
   }
   $cat = (string)($b['cat'] ?? ''); if (!in_array($cat, CATS, true)) fail('Kategorie fehlt.');
+  ensure_adphotos();
   if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
   if (empty($b['consent'])) fail('Bitte bestätige die Veröffentlichung.');
   $people = ($cat === ADULT_CAT || $cat === WALK_CAT);   // nur hier sind Angaben zur Person nötig
@@ -169,19 +171,45 @@ function act_post(): void {
   if ($cat === ADULT_CAT) { if (!isset($b['fin'])) fail('Bitte „Finanzielles Interesse“ angeben.'); $fin = !empty($b['fin']) ? 1 : 0; }
   $mode = (string)($b['reply_mode'] ?? 'site'); if (!in_array($mode, ['site','mail'], true)) $mode = 'site';
   if ($mode === 'mail' && (int)$u['verified'] !== 1) fail('Für Antworten per E-Mail bitte zuerst die E-Mail bestätigen.', 400, ['need_email'=>true]);
+  // Fotos: bestehende behalten (nur eigene), neue verarbeiten
+  $keep = []; if ($old) { $own = q('SELECT id FROM adphotos WHERE ad_id=?', [$old['id']])->fetchAll(PDO::FETCH_COLUMN); $keep = array_values(array_intersect(array_map('intval', (array)($b['keep_photos'] ?? [])), array_map('intval', $own))); }
+  $newp = array_values(array_filter((array)($b['photos'] ?? []), 'is_string'));
+  if (count($keep) + count($newp) > MAX_PHOTOS) fail('Höchstens '.MAX_PHOTOS.' Fotos pro Anzeige.');
+  $proc = [];
+  foreach ($newp as $p64) { rate('adphoto', 60, 3600); $full = photo_process($p64); $proc[] = [base64_encode($full), base64_encode(photo_thumb($full))]; }
+  $pending = $proc && ($cat === ADULT_CAT || cfg('photo_premod', true));
   if ($old) {
     q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=? WHERE id=?',
       [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$old['id']]);
-    out(['ok'=>true,'id'=>(int)$old['id']]);
+    if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$old['id']]); else q('DELETE FROM adphotos WHERE ad_id=?', [$old['id']]);
+    save_photos((int)$old['id'], $proc, count($keep));
+    if ($pending) q("UPDATE ads SET status='hidden' WHERE id=?", [$old['id']]);
+    out(['ok'=>true,'id'=>(int)$old['id'],'pending'=>(bool)$pending]);
   }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
   $today = q('SELECT COUNT(*) FROM ads WHERE user_id=? AND created>? AND status<>?', [$u['id'], time() - 86400, 'del'])->fetchColumn();
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
   q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
-    [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,'ok',$mode,ip_hash(),$kind,$tags]);
-  out(['ok'=>true,'id'=>lastid()]);
+    [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags]);
+  $newId = lastid(); save_photos($newId, $proc, 0);
+  out(['ok'=>true,'id'=>$newId,'pending'=>(bool)$pending]);
 }
 
+function save_photos(int $adId, array $proc, int $start): void {
+  $i = $start;
+  foreach ($proc as $p) { q('INSERT INTO adphotos (ad_id,pos,data,thumb,created) VALUES (?,?,?,?,?)', [$adId, $i++, $p[0], $p[1], time()]); }
+}
+function act_adimg(): void {
+  ensure_adphotos();
+  $p = q('SELECT p.data, p.thumb, a.status, a.expires, a.cat, a.user_id FROM adphotos p JOIN ads a ON a.id=p.ad_id WHERE p.id=?', [(int)($_GET['id'] ?? 0)])->fetch();
+  if (!$p) { http_response_code(404); exit; }
+  $u = user(false); $mine = $u && (int)$u['id'] === (int)$p['user_id'];
+  $live = $p['status'] === 'ok' && (int)$p['expires'] > time();
+  if (!$mine && (!$live || ($p['cat'] === ADULT_CAT && !adult_ok()))) { http_response_code(404); exit; }
+  header('Content-Type: image/jpeg'); header('X-Content-Type-Options: nosniff');
+  header('Cache-Control: private, max-age=3600');
+  echo base64_decode(!empty($_GET['t']) ? $p['thumb'] : $p['data']); exit;
+}
 function own_ad(array $u, int $id): array {
   $r = q('SELECT * FROM ads WHERE id=? AND user_id=?', [$id, $u['id']])->fetch();
   if (!$r) fail('Anzeige nicht gefunden.', 404);
@@ -189,7 +217,7 @@ function own_ad(array $u, int $id): array {
 }
 function act_ad_delete(): void {
   $u = need_user(); $r = own_ad($u, (int)(body()['id'] ?? 0));
-  q("UPDATE ads SET status='del' WHERE id=?", [$r['id']]); out(['ok'=>true]);
+  q("UPDATE ads SET status='del' WHERE id=?", [$r['id']]); ensure_adphotos(); q('DELETE FROM adphotos WHERE ad_id=?', [$r['id']]); out(['ok'=>true]);
 }
 function act_ad_renew(): void {
   $u = need_user(); $r = own_ad($u, (int)(body()['id'] ?? 0));
