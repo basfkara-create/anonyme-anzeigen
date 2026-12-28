@@ -176,7 +176,9 @@ function dist_km(string $a, string $b): int {
   $r = 6371; $p1 = deg2rad($la1); $p2 = deg2rad($la2);
   $dl = deg2rad($la2-$la1); $dn = deg2rad($lo2-$lo1);
   $h = sin($dl/2)**2 + cos($p1)*cos($p2)*sin($dn/2)**2;
-  return (int)round(2*$r*asin(min(1, sqrt($h))));
+  $d = (int)round(2*$r*asin(min(1, sqrt($h))));
+  $n = fn($x) => preg_replace('/^\d{5} /', '', $x);
+  return ($d < 20 && $n($a) === $n($b)) ? 0 : $d;   // gleicher Ort, nur einmal mit und einmal ohne PLZ
 }
 function adult_ok(): bool {
   $c = $_COOKIE['adult'] ?? '';
