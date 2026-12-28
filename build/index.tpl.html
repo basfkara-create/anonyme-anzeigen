@@ -66,7 +66,7 @@ main{padding:10px 14px}
 .pkt em{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-style:normal;line-height:22px;text-align:center;pointer-events:none}.pkt.ghost em{display:none}
 #o-lb{align-items:center;background:rgba(0,0,0,.95);z-index:50;touch-action:none;overflow:hidden}#lbimg{max-width:100vw;max-height:100vh;width:auto;height:auto;object-fit:contain;cursor:zoom-in;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#lbn{position:absolute;top:18px;left:0;right:0;text-align:center;color:#fff;font-size:14px;pointer-events:none;text-shadow:0 1px 3px #000}.lbb{position:absolute;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:24px;line-height:1;cursor:pointer}#lbx{top:10px;right:10px;font-size:18px}#lbp{left:8px;top:calc(50% - 22px)}#lbv{right:8px;top:calc(50% - 22px)}
 .bigph{width:100%;border-radius:12px;margin:0 0 8px;display:block;cursor:zoom-in}
-.card.c2{display:flex;gap:10px;align-items:flex-start;padding:10px;height:128px;overflow:hidden;box-sizing:border-box}.card.c2 .name,.card.c2 .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.card.c2 .tags{flex-wrap:nowrap;overflow:hidden}.card.c2 .tag{white-space:nowrap;flex:none}.card.c2 .meta{min-width:0}.card.c2 .txt{margin:4px 0 6px;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.card.c2 .tags{margin-bottom:0}.card.c2 .act{flex-direction:column;gap:5px;flex:none}.card.c2.my .rb{width:32px;height:32px;font-size:15px}
+.card.c2{display:flex;gap:10px;align-items:flex-start;padding:10px;height:128px;overflow:hidden;box-sizing:border-box}.card.c2 .name,.card.c2 .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.card.c2 .tags{flex-wrap:nowrap;overflow:hidden}.card.c2 .tag{white-space:nowrap;flex:none}.card.c2 .tag.time{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}.card.c2 .meta{min-width:0}.card.c2 .txt{margin:4px 0 6px;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.card.c2 .tags{margin-bottom:0}.card.c2 .act{flex-direction:column;gap:5px;flex:none}.card.c2.my .rb{width:32px;height:32px;font-size:15px}
 .thb{position:relative;flex:none;width:92px;height:92px;border-radius:12px;overflow:hidden;background:#eee;cursor:zoom-in}.thb img{width:100%;height:100%;object-fit:cover}.thb span{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;border-radius:9px;padding:1px 6px}
 .rb{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer}.rb.chb{background:var(--acc);border-color:var(--acc)}
 .card.exm{border-style:dashed;opacity:.92}
@@ -541,7 +541,6 @@ function dealMark(tid,then){
   });
 }
 function echtMark(tid){if(!confirm(t('ec_q')))return;api('echt',{thread:tid}).then(function(r){if(!r.ok){needMail(r);return}TH.can_echt=false;renderThreadHead();toast(t('dl_ok'))})}
-function statTag(a){return '<span class="tag stat">👁 '+(a.views||0)+' · ★ '+(a.favs||0)+'</span>'}
 function favSet(id,on){
   allAds().forEach(function(x){if(x.id===id)x.fav=on});
   Array.prototype.forEach.call(document.querySelectorAll('[data-fav="'+id+'"]'),function(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
@@ -564,7 +563,7 @@ function card(a,isMine){
   if(person){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
   sub.push(a.city);if(a.km!==null&&a.km!==undefined)sub.push(a.km?t('km',a.km):t('here'));
   var pt=priceTxt(a),tags=(pt?'<b class="prc">'+esc(pt)+'</b>':'')+'<span class="tag time">'+(isMine?'⏳ '+esc(leftLabel(a.expires)):'🕒 '+esc(agoLabel(a.created)))+'</span>';
-  if(isMine&&a.status==='ok')tags+=statTag(a);
+  if(isMine&&a.status==='ok')sub.unshift('👁 '+(a.views||0)+'  ★ '+(a.favs||0));
   tags+=tagChips(a);
   if(a.status==='ok'&&a.pend)tags+='<span class="tag fin">'+esc(t('ph_wait'))+'</span>';
   if(a.status==='hidden')tags+=a.note?'<span class="tag bad">'+esc(t('fix_tag'))+'</span>':'<span class="tag fin">'+esc(t('checking'))+'</span>';
@@ -573,7 +572,7 @@ function card(a,isMine){
   var acts=isMine?
     '<button class="rb" title="'+esc(t('edit'))+'" aria-label="'+esc(t('edit'))+'" onclick="editAd('+a.id+')">✏️</button><button class="rb" title="'+esc(t('renew'))+'" aria-label="'+esc(t('renew'))+'" onclick="renewAd('+a.id+')">🔄</button><button class="rb" title="'+esc(t('del'))+'" aria-label="'+esc(t('del'))+'" onclick="delAd('+a.id+')">🗑️</button>':
     '<button class="rb chb" title="'+esc(t('reply'))+'" aria-label="'+esc(t('reply'))+'" onclick="openChat('+a.id+')">💬</button>'+starBtn(a);
-  return '<div class="card c2'+(isMine?' my':'')+'"'+(a.id?' onclick="if(!event.target.closest(\'button\'))openAd('+a.id+')"':'')+'>'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+verTag(a)+'</div><div class="sub">'+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
+  return '<div class="card c2'+(isMine?' my':'')+'"'+(a.id?' onclick="if(!event.target.closest(\'button\'))openAd('+a.id+')"':'')+'>'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+' '+verTag(a)+'</div><div class="sub">'+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
 }
 function thumb(a,col){
   var fu=(a.photos||[]).map(function(i){return 'api/index.php?a=adimg&id='+i}),n=fu.length+(a.pv||[]).length;
