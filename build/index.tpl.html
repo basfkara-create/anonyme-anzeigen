@@ -720,17 +720,19 @@ function renderChatList(){
   var list=THR.filter(function(x){return CT==='all'||x.role===CT});
   h=list.length?list.map(function(x){
     var pv=x.gone?t('gone'):((x.mine_last?t('you'):'')+(x.photo&&!x.last?'📷 '+t('photo_l'):x.last));
-    return '<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+COLORS[x.ad_id%COLORS.length]+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div></div>';
+    return '<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+nickCol(x.nick)+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div></div>';
   }).join(''):'<div class="empty">'+t('chat_empty')+'</div>';
   $('chatlist').innerHTML=h;
 }
 
 /* ---------- Chat-Ansicht ---------- */
+function nickCol(n){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%9973;return COLORS[h%COLORS.length]}
 function renderThreadHead(){
   var a=TH.ad||{};
-  $('th-av').style.background=COLORS[(TH.adId||0)%COLORS.length];$('th-av').textContent=(a.nick||'?').charAt(0).toUpperCase();
-  $('th-name').textContent=a.nick||'';
-  $('th-sub').textContent=TH.role==='seller'?t('ct_seller'):t('ct_buyer');
+  var pn=(TH.role==='seller'?TH.bnick:a.nick)||'?';
+  $('th-av').style.background=nickCol(pn);$('th-av').textContent=pn.charAt(0).toUpperCase();
+  $('th-name').textContent=pn;
+  $('th-sub').textContent=TH.role==='seller'?t('th_buyer'):(TH.bnick?t('th_as',TH.bnick):t('ct_buyer'));
   var pk=a.kind==='suche'?'<span class="tag ks">'+esc(t('k_suche'))+'</span>':(a.kind==='biete'&&!isPeople(a.cat)?'<span class="tag kb">'+esc(t('k_biete'))+'</span>':'');
   $('th-pin').innerHTML='<div class="pt"><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>'+pk+'</div><div class="pc">'+esc(a.text||'')+'</div>';
   var m='';
@@ -764,7 +766,7 @@ function openChat(adId){
 function openThread(id){
   api('thread',null,'id='+id).then(function(r){
     if(!r.ok){toast(r.error);return}
-    TH={id:id,adId:r.ad.id,role:r.role,gone:r.gone,ad:r.ad};
+    TH={id:id,adId:r.ad.id,role:r.role,gone:r.gone,ad:r.ad,bnick:r.bnick};
     showThread();applyMsgs(r,true);
   });
 }
@@ -798,6 +800,7 @@ function applyMsgs(r,reset){
   if(!$('cbox'))return;
   if(typeof r.gone==='boolean'&&TH&&r.gone!==TH.gone){TH.gone=r.gone;renderThreadHead()}
   if(r.ad&&TH)TH.ad=r.ad;
+  if(r.bnick&&TH&&TH.bnick!==r.bnick){TH.bnick=r.bnick;renderThreadHead()}
   var box=$('cbox'),near=box.scrollHeight-box.scrollTop-box.clientHeight<80;
   r.messages.forEach(function(m){lastMsg=Math.max(lastMsg,m.id);box.insertAdjacentHTML('beforeend',msgHtml(m))});
   if(r.messages.length&&(near||reset||lastMsg===r.messages[r.messages.length-1].id&&box.children.length<4))box.scrollTop=box.scrollHeight;

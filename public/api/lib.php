@@ -247,6 +247,26 @@ const SUBS = [
   'Waren' => ['auto'=>'Auto, Rad & Teile', 'elek'=>'Elektronik & Handy', 'moebel'=>'Möbel & Haushalt', 'werk'=>'Werkzeug & Garten', 'gesund'=>'Gesundheit & Medizintechnik', 'mode'=>'Kleidung & Schmuck', 'baby'=>'Baby & Kind', 'sport'=>'Sport & Freizeit', 'hobby'=>'Bücher, Spiele & Sammeln', 'tier'=>'Tierbedarf', 'gewerbe'=>'Gewerbe & Maschinen', 'schenk'=>'Zu verschenken', 'sonst'=>'Sonstiges'],
   'Dienste' => ['umzug'=>'Umzug & Transport', 'handwerk'=>'Handwerk & Renovierung', 'kfz'=>'Auto-Reparatur', 'putzen'=>'Reinigung & Haushalt', 'garten'=>'Gartenarbeit', 'pc'=>'Computer & Handy-Hilfe', 'lernen'=>'Unterricht & Sprachen', 'pflege'=>'Betreuung & Hilfe', 'amt'=>'Übersetzen & Formulare', 'event'=>'Feiern, Musik & Foto', 'sonst'=>'Sonstiges'],
 ];
+/* Name des Interessenten im Chat: gleicher Interessent = gleicher Name beim selben Verkaeufer, einmal gespeichert */
+const BNICKS = ['Adler','Ahorn','Amsel','Biber','Dachs','Delfin','Drossel','Falke','Fink','Hamster','Hase','Hecht','Igel','Iltis','Käfer','Kater','Koala','Kranich','Lachs','Libelle','Luchs','Marder','Meise','Otter','Panda','Pinguin','Rabe','Reh','Robbe','Schwan','Specht','Star','Storch','Tiger','Uhu','Wal','Wiesel','Wolf','Zebra','Ziege'];
+function ensure_bnick(): void {
+  static $done = false; if ($done) return; $done = true;
+  try { q('SELECT bnick FROM threads LIMIT 1')->fetch(); }
+  catch (Throwable $e) { try { db()->exec("ALTER TABLE threads ADD COLUMN bnick VARCHAR(20) NOT NULL DEFAULT ''"); } catch (Throwable $e2) { /* schon da */ } }
+}
+function buyer_nick(array $th): string {
+  if (!empty($th['bnick'])) return $th['bnick'];
+  ensure_bnick(); $n = '';
+  $r = q("SELECT bnick FROM threads WHERE seller_id=? AND buyer_id=? AND bnick<>'' LIMIT 1", [$th['seller_id'], $th['buyer_id']])->fetch();
+  if ($r) $n = $r['bnick'];
+  for ($i = 0; $n === '' && $i < 30; $i++) {
+    $c = BNICKS[random_int(0, count(BNICKS) - 1)].random_int(10, 99);
+    if (!q('SELECT 1 FROM threads WHERE seller_id=? AND bnick=? LIMIT 1', [$th['seller_id'], $c])->fetch()) $n = $c;
+  }
+  if ($n === '') $n = 'Gast'.(int)$th['id'];
+  q('UPDATE threads SET bnick=? WHERE id=?', [$n, $th['id']]);
+  return $n;
+}
 function ensure_sub(): void {
   static $done = false; if ($done) return; $done = true;
   try { q('SELECT sub FROM ads LIMIT 1')->fetch(); }

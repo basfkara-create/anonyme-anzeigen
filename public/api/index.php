@@ -234,11 +234,12 @@ function act_ad_renew(): void {
 function notify(int $uid, int $tid, string $col): void {
   $u = q('SELECT email, verified FROM users WHERE id=?', [$uid])->fetch();
   if (!$u || !$u['email'] || (int)$u['verified'] !== 1) return;
-  $th = q("SELECT $col FROM threads WHERE id=?", [$tid])->fetch();
+  $th = q('SELECT t.*, a.nick AS anick FROM threads t LEFT JOIN ads a ON a.id=t.ad_id WHERE t.id=?', [$tid])->fetch();
+  $who = $th ? ($col === 'notified_seller' ? buyer_nick($th) : (string)$th['anick']) : '';
   if ($th && (int)$th[$col] > time() - 3600) return;
   q("UPDATE threads SET $col=? WHERE id=?", [time(), $tid]);
   send_mail($u['email'], 'Neue Nachricht auf '.cfg('site_name'),
-    "Du hast eine neue Nachricht erhalten.\nÖffne die Seite, um sie zu lesen: ".cfg('site_url')."\n\nDeine E-Mail-Adresse bleibt für andere verborgen.");
+    "Du hast eine neue Nachricht erhalten".($who !== '' ? " von $who" : '').".\nÖffne die Seite, um sie zu lesen: ".cfg('site_url')."\n\nDeine E-Mail-Adresse bleibt für andere verborgen.");
 }
 /** Text und/oder Foto aus dem Request. Gibt [text, jpegBinaryOderNull] zurueck. */
 function chat_payload(): array {
@@ -308,7 +309,7 @@ function act_threads(): void {
     $last = q('SELECT text, sender_id, photo_id FROM messages WHERE thread_id=? ORDER BY id DESC LIMIT 1', [$r['id']])->fetch();
     $unread = (int)q('SELECT COUNT(*) FROM messages WHERE thread_id=? AND id>? AND sender_id<>?', [$r['id'], $seen, $uid])->fetchColumn();
     $tot += $unread;
-    $res[] = ['id'=>(int)$r['id'],'ad_id'=>(int)$r['ad_id'],'title'=>mb_substr($r['adtext'], 0, 60),'cat'=>$r['adcat'],'nick'=>$r['nick'],
+    $res[] = ['id'=>(int)$r['id'],'ad_id'=>(int)$r['ad_id'],'title'=>mb_substr($r['adtext'], 0, 60),'cat'=>$r['adcat'],'nick'=>$isB ? $r['nick'] : buyer_nick($r),
       'last'=>$last ? mb_substr($last['text'], 0, 80) : '','photo'=>$last && $last['photo_id'] !== null,'mine_last'=>$last && (int)$last['sender_id'] === $uid,
       't'=>(int)$r['last_msg'],'role'=>$isB ? 'buyer' : 'seller','unread'=>$unread,'gone'=>(bool)($isB ? (int)$r['del_s'] : (int)$r['del_b'])];
   }
@@ -336,7 +337,7 @@ function act_thread(): void {
     $max = (int)end($ms)['id'];
     q('UPDATE threads SET '.($isB ? 'seen_b' : 'seen_s').'=? WHERE id=? AND '.($isB ? 'seen_b' : 'seen_s').'<?', [$max, $th['id'], $max]);
   }
-  out(['ok'=>true,'ad'=>$ad,'role'=>$isB ? 'buyer' : 'seller','gone'=>(bool)($isB ? (int)$th['del_s'] : (int)$th['del_b']),'messages'=>$out]);
+  out(['ok'=>true,'ad'=>$ad,'bnick'=>buyer_nick($th),'role'=>$isB ? 'buyer' : 'seller','gone'=>(bool)($isB ? (int)$th['del_s'] : (int)$th['del_b']),'messages'=>$out]);
 }
 function act_thread_delete(): void {
   $u = need_user(); $th = my_thread($u, (int)(body()['thread'] ?? 0));
