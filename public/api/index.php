@@ -322,7 +322,7 @@ function act_threads(): void {
   }
   $sys = q('SELECT id, code, ref, created, seen FROM sysmsg WHERE user_id=? ORDER BY id DESC LIMIT 30', [$uid])->fetchAll();
   $su = 0; foreach ($sys as $s) if (!(int)$s['seen']) $su++;
-  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'ref'=>(int)$s['ref'],'t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
+  out(['ok'=>true,'threads'=>$res,'system'=>array_map(fn($s) => ['id'=>(int)$s['id'],'code'=>$s['code'],'ref'=>(int)$s['ref'],'title'=>strpos($s['code'], 'ad_') === 0 ? mb_substr((string)q('SELECT text FROM ads WHERE id=? AND user_id=?', [$s['ref'], $uid])->fetchColumn(), 0, 60) : '','t'=>(int)$s['created'],'seen'=>(bool)(int)$s['seen']], $sys),
        'unread'=>$tot + $su,'unread_chat'=>$tot,'unread_sys'=>$su]);
 }
 function act_thread(): void {

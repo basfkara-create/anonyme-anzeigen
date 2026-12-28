@@ -10,6 +10,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:#dcd8cf;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
 #app{max-width:430px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:84px}
+.ctabs .tab{padding:6px 10px;font-size:13px}
+header.slim .row2,header.slim .search,header.slim .tabs{display:none}
 header{position:relative;z-index:5;background:var(--bg);padding:10px 14px 6px;border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .logo{font-weight:800;font-size:16px;letter-spacing:-.3px;white-space:nowrap}
@@ -736,6 +738,7 @@ function loadList(){
 }
 function go(p){
   ['feed','chat','me'].forEach(function(x){$('p-'+x).classList.toggle('on',x===p);$('n-'+x).classList.toggle('on',x===p)});
+  document.querySelector('header').classList.toggle('slim',p!=='feed');if(p!=='chat')SYSNEW={};
   if(p==='feed')loadList();if(p==='chat')loadChatList();if(p==='me')loadMe();
   window.scrollTo(0,0);
 }
@@ -1001,29 +1004,32 @@ function loadChatList(){
     renderChatList();
   });
 }
-function renderChatList(){
-  var tabs=[['all','ct_all'],['buyer','ct_buyer'],['seller','ct_seller'],['sys','ct_sys']];
-  var un={all:0,buyer:0,seller:0,sys:0};
-  THR.forEach(function(x){un[x.role]+=x.unread;un.all+=x.unread});
-  SYS.forEach(function(s){if(!s.seen){un.sys++;un.all++}});
-  $('ctabs').innerHTML=tabs.map(function(c){return '<div class="tab'+(CT===c[0]?' on':'')+'" data-c="'+c[0]+'">'+esc(t(c[1]))+(un[c[0]]?' <span class="bdg on" style="vertical-align:1px;background:'+(CT===c[0]?'#fff;color:var(--ink)':'var(--acc)')+'">'+un[c[0]]+'</span>':'')+'</div>'}).join('');
-  Array.prototype.forEach.call(document.querySelectorAll('#ctabs .tab'),function(e){e.onclick=function(){CT=e.getAttribute('data-c');renderChatList()}});
-  var h='';
-  if(CT==='sys'){
-    h=SYS.length?SYS.map(function(s){
-      var txt=s.code==='welcome'?t('s_welcome',SITE):(s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_ok'?t('s_ok'):'');
-      return '<div class="ci" style="cursor:default"><div class="av sysav">i</div><div class="meta"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div><div class="l2"><div class="pv" style="white-space:normal;'+(s.seen?'':'color:var(--ink);font-weight:600')+'">'+esc(txt)+'</div>'+(s.seen?'':'<span class="bdg on"> </span>')+'</div></div></div>';
-    }).join(''):'<div class="empty">'+esc(t('no_sys'))+'</div>';
-    $('chatlist').innerHTML=h;
-    if(SYS.some(function(s){return !s.seen}))api('sys_seen',{}).then(function(){setTimeout(function(){SYS.forEach(function(s){s.seen=true});},4000)});
-    return;
-  }
-  var list=THR.filter(function(x){return CT==='all'||x.role===CT});
-  h=list.length?list.map(function(x){
+var SYSNEW={};
+function sysRow(s){
+  var txt=s.code==='welcome'?t('s_welcome',SITE):s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_ok'?t('s_ok'):'';if(!txt)return '';
+  var mine=s.ref&&(ME.ads||[]).some(function(a){return a.id===s.ref});
+  return '<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+(s.fresh?'<span class="bdg on">1</span>':'')+'</div></div></div>';
+}
+function threadRow(x){
     var pv=x.gone?t('gone'):((x.mine_last?t('you'):'')+(x.photo&&!x.last?'📷 '+t('photo_l'):x.last));
     return '<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+nickCol(x.nick)+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div></div>';
-  }).join(''):'<div class="empty">'+t('chat_empty')+'</div>';
-  $('chatlist').innerHTML=h;
+}
+function renderChatList(){
+  var tabs=[['all','ct_all'],['buyer','ct_buyer'],['seller','ct_seller']];
+  var un={all:0,buyer:0,seller:0};if(!(CT in un))CT='all';
+  THR.forEach(function(x){un[x.role]+=x.unread;un.all+=x.unread});
+  SYS.forEach(function(s){if(!s.seen||SYSNEW[s.id]){s.fresh=true;un.all++}});
+  $('ctabs').innerHTML=tabs.map(function(c){return '<div class="tab'+(CT===c[0]?' on':'')+'" data-c="'+c[0]+'">'+esc(t(c[1]))+(un[c[0]]?' <span class="bdg on" style="vertical-align:1px;background:'+(CT===c[0]?'#fff;color:var(--ink)':'var(--acc)')+'">'+un[c[0]]+'</span>':'')+'</div>'}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#ctabs .tab'),function(e){e.onclick=function(){CT=e.getAttribute('data-c');renderChatList()}});
+  /* Mitteilungen der Seite stehen mit in "Alle", Ungelesenes ganz oben */
+  var rows=THR.filter(function(x){return CT==='all'||x.role===CT}).map(function(x){return {n:x.unread>0,t:x.t,h:threadRow(x)}});
+  if(CT==='all')SYS.forEach(function(s){rows.push({n:!!s.fresh,t:s.t,h:sysRow(s)})});
+  rows=rows.filter(function(r){return r.h}).sort(function(a,b){return (b.n-a.n)||(b.t-a.t)});
+  $('chatlist').innerHTML=rows.length?rows.map(function(r){return r.h}).join(''):'<div class="empty">'+t('chat_empty')+'</div>';
+  if(CT==='all'&&$('p-chat').classList.contains('on')&&SYS.some(function(s){return !s.seen})){
+    SYS.forEach(function(s){if(!s.seen){SYSNEW[s.id]=1;s.seen=true}});
+    api('sys_seen',{}).then(pollBadge);
+  }
 }
 
 /* ---------- Chat-Ansicht ---------- */
