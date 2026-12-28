@@ -454,20 +454,22 @@ function return_ad(int $id, string $why): void {
   tell_owner($id, 'ad_fix', $why);
 }
 /** Stand der Anzeige, auf den sich eine Mitteilung bezieht: aendert er sich, gelten ihre Knoepfe nicht mehr */
-function ad_mark(array $a): string { return (int)$a['id'].'-'.(int)q('SELECT MAX(id) FROM adphotos WHERE ad_id=?', [$a['id']])->fetchColumn().'-'.substr(hash('sha256', $a['text'].'|'.($a['price'] ?? '').'|'.$a['status']), 0, 12); }
+function ad_mark(array $a): string { return (int)$a['id'].'-'.(int)q('SELECT MAX(id) FROM adphotos WHERE ad_id=?', [$a['id']])->fetchColumn().'-'.substr(hash('sha256', $a['text'].'|'.($a['price'] ?? '').'|'.$a['status'].'|'.n_rep((int)$a['id'])), 0, 12); }
+function n_rep(int $id): int { return (int)q("SELECT COUNT(*) FROM reports WHERE ad_id=? AND status='open'", [$id])->fetchColumn(); }
 function admin_ping(int $adId, string $what): void {
   $pa = q('SELECT * FROM ads WHERE id=?', [$adId])->fetch(); if (!$pa) return;
   $pw = $pa['status'] === 'hidden' || q('SELECT 1 FROM adphotos WHERE ad_id=? AND ok=0 LIMIT 1', [$adId])->fetch();
-  if (push_to('admin', 0, fn($l) => admin_note($pa, $what, (bool)$pw), 'api/admin.php#a'.$adId, 'adm'.$adId)) return;
+  $rep = strpos($what, 'MELDUNG') === 0;   // Beschwerde: eigenes Zeichen, eigener Platz, darf nicht untergehen
+  if (push_to('admin', 0, fn($l) => $rep ? report_note($pa) : admin_note($pa, $what, (bool)$pw), 'api/admin.php#a'.$adId, ($rep ? 'rep' : 'adm').$adId)) return;
   $h = date('YmdH'); [$hh, $n] = array_pad(explode(':', meta_get('amh')), 2, '0'); $n = $hh === $h ? (int)$n : 0;
-  if ($n < 15) {
+  if ($n < 15 || $rep) {
     meta_set('amh', $h.':'.($n + 1));
     $a = q('SELECT * FROM ads WHERE id=?', [$adId])->fetch(); if (!$a) return;
     $wait = $a['status'] === 'hidden' || q('SELECT 1 FROM adphotos WHERE ad_id=? AND ok=0 LIMIT 1', [$adId])->fetch();
     $np = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=?', [$adId])->fetchColumn(); $pt = price_txt($a);
     $short = mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 40);
     $t = $what.($wait ? ', wartet auf deine Freigabe.' : ', ist schon online.')."\n\n".$a['nick'].' · '.$a['cat'].' · '.$a['city'].' · '.$np.' Foto(s)'.($pt !== '' ? ' · '.$pt : '')."\n\n".$a['text']."\n\n".($wait ? 'Prüfen: ' : 'Ansehen: ').admin_link()."\n";
-    if (send_mail(admin_to(), ($wait ? 'Prüfen: ' : 'Online: ').$short.' ('.date('H:i').')', $t)) return;
+    if (send_mail(admin_to(), ($rep ? '⚠️ GEMELDET: ' : ($wait ? 'Prüfen: ' : 'Online: ')).$short.' ('.date('H:i').')', $t)) return;
     error_log('admin mail: Versand fehlgeschlagen, wird wiederholt');
   }
   meta_set('apend', '1');
@@ -487,6 +489,15 @@ function admin_note(array $a, string $what, bool $wait): array {
   $x = []; if ($new) $x['i'] = 'api/index.php?a=collage&t='.rawurlencode(adm_sign('pic-'.ad_mark($a), 2 * 86400));
   if ($wait || $tn) { $x['k'] = adm_sign('act-'.ad_mark($a), 2 * 86400); $x['n'] = $a['status'] === 'hidden' || $tn ? 1 : 0; }   // n: Ablehnen moeglich
   return [$what.($wait || $tn ? '' : ' ist online'), ($pt !== '' ? $pt.' · ' : '').$a['city'].(count($new) ? ' · '.count($new).' Foto(s)' : '')."\n".($tn && $tn['neu'] !== '' ? 'Neu: '.$tn['neu']."\n" : '').($tn && $tn['weg'] !== '' ? 'Weg: '.$tn['weg']."\n" : '').mb_substr($txt, 0, $mx).($long ? ' … (gekürzt, bitte antippen)' : ''), $x];
+}
+/** Mitteilung zu einer Beschwerde: gelbes Dreieck, Gruende, alle Fotos, Knoepfe In Ordnung / Ausblenden */
+function report_note(array $a): array {
+  $r = q("SELECT reason, evidence FROM reports WHERE ad_id=? AND status='open' ORDER BY id DESC", [$a['id']])->fetchAll(); $n = count($r);
+  $txt = preg_replace('/\s+/u', ' ', $a['text']); $pt = price_txt($a); $x = ['r'=>1, 'n'=>1, 'k'=>adm_sign('act-'.ad_mark($a), 7 * 86400)];
+  if (q('SELECT 1 FROM adphotos WHERE ad_id=? LIMIT 1', [$a['id']])->fetch()) $x['i'] = 'api/index.php?a=collage&t='.rawurlencode(adm_sign('rep-'.ad_mark($a), 7 * 86400));
+  $b = 'Grund: '.implode(', ', array_slice(array_unique(array_column($r, 'reason')), 0, 3))."\n";
+  if (array_filter(array_column($r, 'evidence'))) $b .= "Mit Chat-Auszug, bitte antippen\n";
+  return ['⚠️ GEMELDET'.($n > 1 ? ' ('.$n.'×)' : '').($a['status'] === 'ok' ? '' : ', schon ausgeblendet'), $b.($pt !== '' ? $pt.' · ' : '').$a['city']."\n".mb_substr($txt, 0, 200).(mb_strlen($txt) > 200 ? ' … (gekürzt, bitte antippen)' : ''), $x];
 }
 function admin_flush(): void {
   if (meta_get('apend') === '') return;

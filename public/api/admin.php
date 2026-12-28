@@ -64,7 +64,7 @@ $st = [
   'Neue Anzeigen (24 h)'=>q('SELECT COUNT(*) FROM ads WHERE created>?', [time()-86400])->fetchColumn(),
   'davon neu (24 h)'=>q('SELECT COUNT(*) FROM users WHERE (verified=1 OR id IN (SELECT user_id FROM ads) OR id IN (SELECT sender_id FROM messages)) AND created>?', [time()-86400])->fetchColumn(),
 ];
-$open = q("SELECT a.*, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS n FROM ads a WHERE a.id IN (SELECT ad_id FROM reports WHERE status='open') OR (a.status='hidden' AND a.note='') OR (a.status='ok' AND a.id IN (SELECT ad_id FROM adphotos WHERE ok=0)) ORDER BY (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) > 0 DESC, a.id DESC LIMIT 100")->fetchAll();
+$open = q("SELECT a.*, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS n FROM ads a WHERE a.id IN (SELECT ad_id FROM reports WHERE status='open') OR (a.status='hidden' AND a.note='') OR (a.status='ok' AND a.id IN (SELECT ad_id FROM adphotos WHERE ok=0)) ORDER BY (SELECT COUNT(*) FROM reports r2 WHERE r2.ad_id=a.id AND r2.status='open') DESC, (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) > 0 DESC, a.id DESC LIMIT 100")->fetchAll();
 $new = q("SELECT * FROM ads WHERE status='ok' ORDER BY id DESC LIMIT 30")->fetchAll();
 $oid = array_column($open, 'id'); $chg = array_filter(q("SELECT * FROM ads WHERE status='ok' AND chg>0 ORDER BY chg DESC LIMIT 60")->fetchAll(), fn($a) => !in_array($a['id'], $oid) && ($c = ad_changes($a)) && $c[2]);
 $ret = q("SELECT * FROM ads WHERE status='hidden' AND note<>'' ORDER BY id DESC LIMIT 50")->fetchAll();
@@ -103,9 +103,9 @@ $('pbt').onclick=function(){
  Notification.requestPermission().then(function(p){if(p!=='granted'){show();return}return sub().then(function(r){save(r.ok?'1':'0');show()})}).catch(function(e){$('pst').textContent='Geht in diesem Browser nicht ('+e.name+').'})};
 show();if(on())sub().catch(function(){});
 })()</script><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
-<h3>Zu prüfen (neue Fotos) / gemeldet</h3>
+<h3>Zu prüfen (Gemeldete zuerst)</h3>
 <?php if (!$open) echo '<p>Nichts offen.</p>'; foreach ($open as $a): ?>
-<div class=c id="a<?=(int)$a['id']?>"><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · <?=$a['status'] === 'ok' ? '<b style="color:#1e8e3e">online</b>' : 'noch nicht sichtbar'?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
+<div class=c id="a<?=(int)$a['id']?>"<?=(int)$a['n'] ? ' style="border:3px solid #facc15;background:#fffbea"' : ''?>><?=(int)$a['n'] ? '<div style="font-weight:700;margin-bottom:4px"><img src="../warn.png" width=26 height=26 alt="" style="vertical-align:middle"> GEMELDET'.((int)$a['n'] > 1 ? ' ('.(int)$a['n'].'×)' : '').'</div>' : ''?><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · <?=$a['status'] === 'ok' ? '<b style="color:#1e8e3e">online</b>' : 'noch nicht sichtbar'?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
 <?=$diff($a)?><?=$pics($a)?>
 <?php foreach (q("SELECT reason, evidence FROM reports WHERE ad_id=? AND status='open'", [$a['id']])->fetchAll() as $r): ?>
 <br><small>Grund: <?=$h($r['reason'])?><?php if ($r['evidence']) echo '<br>Beleg: '.preg_replace_callback('/\[Foto #(\d+)\]/', fn($m) => '<a target=_blank href="admin.php?key='.urlencode($key).'&photo='.$m[1].'">[Foto #'.$m[1].']</a>', nl2br($h($r['evidence']))); ?></small><?php endforeach; ?>

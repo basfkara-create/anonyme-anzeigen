@@ -2,9 +2,10 @@
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 function opt(d) {
-  var o = { body: d.b || '', tag: d.g || 'aa', renotify: true, icon: 'icon-192.png', badge: 'badge.png', data: { u: d.u || './', k: d.k || '', g: d.g || 'aa' } };
+  var o = { body: d.b || '', tag: d.g || 'aa', renotify: true, icon: 'icon-192.png', badge: 'badge.png', data: { u: d.u || './', k: d.k || '', g: d.g || 'aa', r: d.r ? d : null } };
+  if (d.r) { o.icon = 'warn.png'; o.badge = 'badge-warn.png'; o.vibrate = [400, 150, 400, 150, 400]; }   /* Beschwerde */
   if (d.i) o.image = d.i;
-  if (d.k) { o.requireInteraction = true; o.actions = [{ action: 'ok', title: '✓ Erlauben' }, d.n ? { action: 'no', title: '✕ Ablehnen' } : { action: 'see', title: 'Ansehen' }]; }
+  if (d.k) { o.requireInteraction = true; o.actions = d.r ? [{ action: 'no', title: '✕ Ausblenden' }, { action: 'ok', title: '✓ In Ordnung' }] : [{ action: 'ok', title: '✓ Erlauben' }, d.n ? { action: 'no', title: '✕ Ablehnen' } : { action: 'see', title: 'Ansehen' }]; }
   return o;
 }
 /* Knopf in der Admin-Mitteilung: erledigt es, ohne die Seite zu oeffnen */
@@ -20,7 +21,13 @@ self.addEventListener('push', function (e) {
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(function (l) {
     l.forEach(function (c) { c.postMessage({ push: 1 }); });
     if (d.u && d.u.indexOf('admin') < 0 && l.some(function (c) { return c.focused && c.url.indexOf('/api/') < 0; })) return;   // Seite ist offen und sichtbar
-    return self.registration.showNotification(d.t || 'Anonyme Anzeigen', opt(d));
+    return self.registration.showNotification(d.t || 'Anonyme Anzeigen', opt(d)).then(function () {
+      if (d.r || !d.u || d.u.indexOf('admin') < 0) return;
+      /* offene Beschwerden lautlos noch einmal zeigen, damit sie oben bleiben */
+      return self.registration.getNotifications().then(function (l) {
+        return Promise.all(l.filter(function (n) { return n.data && n.data.r; }).map(function (n) { var o = opt(n.data.r); o.renotify = false; o.silent = true; delete o.vibrate; return self.registration.showNotification(n.data.r.t, o); }));
+      });
+    });
   }));
 });
 self.addEventListener('notificationclick', function (e) {

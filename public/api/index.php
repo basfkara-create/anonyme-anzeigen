@@ -284,19 +284,20 @@ function adm_ad(string $kind, string $t): ?array {
   ensure_adphotos(); ensure_sub(); ensure_price();
   $x = adm_open($t); if ($x === null || strpos($x, $kind.'-') !== 0) return null;
   $a = q('SELECT * FROM ads WHERE id=?', [(int)substr($x, strlen($kind) + 1)])->fetch();
-  return $a && ($kind === 'pic' || ad_mark($a) === substr($x, strlen($kind) + 1)) ? $a : null;
+  return $a && ($kind !== 'act' || ad_mark($a) === substr($x, strlen($kind) + 1)) ? $a : null;
 }
 function act_adm_act(): void {
   rate('admact', 120, 3600); $b = body(); $a = adm_ad('act', (string)($b['k'] ?? ''));
   if (!$a) fail('Die Anzeige wurde inzwischen geändert oder schon erledigt. Antippen zum Ansehen.', 409);
-  if (($b['do'] ?? '') === 'ok') { approve_ad((int)$a['id'], (int)explode('-', ad_mark($a))[1]); out(['ok'=>true, 'msg'=>'✓ Erlaubt, ist online']); }
-  if (($b['do'] ?? '') === 'no' && ($a['status'] === 'hidden' || text_new($a))) { return_ad((int)$a['id'], ''); out(['ok'=>true, 'msg'=>$a['status'] === 'hidden' ? '✕ Abgelehnt, bleibt unsichtbar' : '✕ Abgelehnt, nicht mehr sichtbar']); }
+  if (($b['do'] ?? '') === 'ok') { $rp = n_rep((int)$a['id']); approve_ad((int)$a['id'], (int)explode('-', ad_mark($a))[1]); out(['ok'=>true, 'msg'=>$rp ? '✓ In Ordnung, ist online' : '✓ Erlaubt, ist online']); }
+  if (($b['do'] ?? '') === 'no' && ($a['status'] === 'hidden' || text_new($a) || n_rep((int)$a['id']))) { return_ad((int)$a['id'], ''); out(['ok'=>true, 'msg'=>$a['status'] === 'hidden' ? '✕ Abgelehnt, bleibt unsichtbar' : '✕ Abgelehnt, nicht mehr sichtbar']); }
   fail('Unbekannte Aktion', 400);
 }
 /* Alle zu pruefenden Fotos in einem Bild (2:1), damit nichts ungesehen freigegeben wird */
 function act_collage(): void {
-  $a = adm_ad('pic', (string)($_GET['t'] ?? '')); if (!$a) { http_response_code(404); exit; }
-  $p = q('SELECT thumb FROM adphotos WHERE ad_id=?'.($a['status'] === 'ok' ? ' AND ok=0' : '').' ORDER BY pos, id LIMIT 10', [$a['id']])->fetchAll(PDO::FETCH_COLUMN);
+  $t = (string)($_GET['t'] ?? ''); $a = adm_ad('pic', $t); $all = false; if (!$a) { $a = adm_ad('rep', $t); $all = true; }   // rep: Beschwerde, dann alle Fotos
+  if (!$a) { http_response_code(404); exit; }
+  $p = q('SELECT thumb FROM adphotos WHERE ad_id=?'.($a['status'] === 'ok' && !$all ? ' AND ok=0' : '').' ORDER BY pos, id LIMIT 10', [$a['id']])->fetchAll(PDO::FETCH_COLUMN);
   $n = count($p); if (!$n) { http_response_code(404); exit; }
   $c = $n <= 1 ? 1 : ($n <= 2 ? 2 : ($n <= 3 ? 3 : ($n <= 4 ? 4 : ($n <= 6 ? 3 : ($n <= 8 ? 4 : 5))))); $r = (int)ceil($n / $c); $W = 1024; $H = 512;
   $im = imagecreatetruecolor($W, $H); imagefill($im, 0, 0, imagecolorallocate($im, 30, 34, 44)); $cw = $W / $c; $ch = $H / $r;
