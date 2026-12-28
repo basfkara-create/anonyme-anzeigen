@@ -397,7 +397,7 @@ function act_email_start(): void {
   $code = (string)random_int(100000, 999999);
   q('DELETE FROM codes WHERE user_id=?', [$u['id']]);
   q('INSERT INTO codes (user_id,email,code_hash,exp) VALUES (?,?,?,?)', [$u['id'],$e,hash('sha256', $code.cfg('salt','x')),time()+900]);
-  send_mail($e, 'Dein Code für '.cfg('site_name'), "Dein Bestätigungscode: $code\nEr gilt 15 Minuten.");
+  if (!send_mail($e, 'Dein Code für '.cfg('site_name'), "Dein Bestätigungscode: $code\nEr gilt 15 Minuten.")) fail('Die E-Mail konnte nicht gesendet werden. Bitte später noch einmal versuchen.', 503);
   $r = ['ok'=>true]; if (cfg('debug', false)) $r['debug_code'] = $code;
   out($r);
 }

@@ -200,11 +200,11 @@ function smtp_send(string $to, string $subject, string $text): bool {
   @fwrite($fp, "QUIT\r\n"); @fclose($fp);
   return $good;
 }
-function send_mail(string $to, string $subject, string $text): void {
-  if (cfg('debug', false)) { @file_put_contents(__DIR__.'/../../data/mail.log', date('c')." TO $to | $subject | $text\n", FILE_APPEND); return; }
-  if (cfg('smtp_pass', '') !== '' && smtp_send($to, $subject, $text)) return;
+function send_mail(string $to, string $subject, string $text): bool {
+  if (cfg('debug', false)) { @file_put_contents(__DIR__.'/../../data/mail.log', date('c')." TO $to | $subject | $text\n", FILE_APPEND); return true; }
+  if (cfg('smtp_pass', '') !== '' && smtp_send($to, $subject, $text)) return true;
   $h = 'From: '.cfg('site_name').' <'.cfg('mail_from').">\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-  @mail($to, '=?UTF-8?B?'.base64_encode($subject).'?=', $text, $h);
+  return (bool)@mail($to, '=?UTF-8?B?'.base64_encode($subject).'?=', $text, $h);
 }
 function age_of(int $byear): int { return (int)date('Y') - $byear; }
 function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array {
