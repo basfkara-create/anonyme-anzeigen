@@ -5,6 +5,7 @@ mb_internal_encoding('UTF-8');
 $GLOBALS['cfg'] = require __DIR__.'/config.php';
 function cfg(string $k, $d = null) { return $GLOBALS['cfg'][$k] ?? $d; }
 
+require_once __DIR__.'/push.php';
 const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
 const ADULT_CAT = 'Kennenlernen 18+';
 const WALK_CAT = 'Spaziergang & Treffen';
@@ -350,6 +351,8 @@ const WHY = ['Nacktbild oder zu freizügiges Foto','Foto passt nicht zur Anzeige
 function tell_owner(int $adId, string $code, string $why): void {
   $a = q('SELECT user_id, text FROM ads WHERE id=?', [$adId])->fetch(); if (!$a) return;
   q('INSERT INTO sysmsg (user_id,code,ref,created,txt) VALUES (?,?,?,?,?)', [$a['user_id'], $code, $adId, time(), $why]);
+  $T = ['de'=>['Bitte ändere deine Anzeige','Deine Anzeige wurde gelöscht'], 'uk'=>['Зміни, будь ласка, оголошення','Твоє оголошення видалено'], 'ru'=>['Измени, пожалуйста, объявление','Твоё объявление удалено']];
+  if (push_to('user', (int)$a['user_id'], fn($l) => [$T[$l][$code === 'ad_fix' ? 0 : 1], $why], './#chat', 'ad'.$adId)) return;
   $u = q('SELECT email, verified FROM users WHERE id=?', [$a['user_id']])->fetch();
   if (!$u || !$u['email'] || (int)$u['verified'] !== 1) return;
   $t = '„'.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 60).'“';
@@ -421,13 +424,16 @@ function photo_process(string $b64): string {
   return $out;
 }
 
-/* Betreiber per E-Mail informieren: jede neue Anzeige, jedes neue Foto und jede Meldung sofort.
+/* Betreiber informieren: per Push, wenn im Admin eingeschaltet, sonst per E-Mail. Jede neue Anzeige, jedes neue Foto und jede Meldung sofort.
    Ab 15 Mails pro Stunde wird gesammelt (hoechstens alle 10 Minuten eine), damit das Postfach nicht ueberlaeuft. */
 function meta_get(string $k): string { return (string)(q('SELECT v FROM meta WHERE k=?', [$k])->fetchColumn() ?: ''); }
 function meta_set(string $k, string $v): void { q('DELETE FROM meta WHERE k=?', [$k]); q('INSERT INTO meta (k,v) VALUES (?,?)', [$k, $v]); }
 function admin_to(): string { return (string)cfg('admin_mail', 'kaischwarzkopf@gmail.com'); }
 function admin_link(): string { return rtrim((string)cfg('site_url'), '/').'/api/admin.php'; }
 function admin_ping(int $adId, string $what): void {
+  $pa = q('SELECT * FROM ads WHERE id=?', [$adId])->fetch(); if (!$pa) return;
+  $pw = $pa['status'] === 'hidden' || q('SELECT 1 FROM adphotos WHERE ad_id=? AND ok=0 LIMIT 1', [$adId])->fetch();
+  if (push_to('admin', 0, fn($l) => [$what.($pw ? ': bitte prüfen' : ' ist online'), $pa['nick'].': '.preg_replace('/\s+/u', ' ', $pa['text'])], 'api/admin.php', 'adm'.$adId)) return;
   $h = date('YmdH'); [$hh, $n] = array_pad(explode(':', meta_get('amh')), 2, '0'); $n = $hh === $h ? (int)$n : 0;
   if ($n < 15) {
     meta_set('amh', $h.':'.($n + 1));

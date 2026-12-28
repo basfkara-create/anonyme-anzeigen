@@ -26,6 +26,9 @@ try {
     case 'login_start':  need_post(); act_login_start();
     case 'login_verify': need_post(); act_login_verify();
     case 'logout':       need_post(); act_logout();
+    case 'push_key':     out(['ok'=>true, 'key'=>b64u(vapid()[1])]);
+    case 'push_on':      need_post(); act_push_on();
+    case 'push_off':     need_post(); act_push_off();
     default: fail('Unbekannte Aktion', 404);
   }
 } catch (Throwable $e) {
@@ -253,16 +256,28 @@ function act_ad_renew(): void {
 }
 
 /* ---------- Chat ---------- */
+/* Neue Nachricht: Push, wenn eingeschaltet, sonst E-Mail (hoechstens eine pro Stunde und Chat). Nie beides. */
 function notify(int $uid, int $tid, string $col): void {
+  $th = q('SELECT t.*, a.nick AS anick, a.text AS atext, a.cat AS acat FROM threads t LEFT JOIN ads a ON a.id=t.ad_id WHERE t.id=?', [$tid])->fetch(); if (!$th) return;
+  $who = $col === 'notified_seller' ? buyer_nick($th) : (string)$th['anick'];
+  $T = ['de'=>'Neue Nachricht von ', 'uk'=>'Нове повідомлення від ', 'ru'=>'Новое сообщение от '];
+  $sub = $th['acat'] === ADULT_CAT ? '' : preg_replace('/\s+/u', ' ', (string)$th['atext']);   // 18+: nichts auf dem Sperrbildschirm verraten
+  if (push_to('user', $uid, fn($l) => [$T[$l].$who, mb_substr($sub, 0, 70)], './#t'.$tid, 't'.$tid)) return;
   $u = q('SELECT email, verified FROM users WHERE id=?', [$uid])->fetch();
   if (!$u || !$u['email'] || (int)$u['verified'] !== 1) return;
-  $th = q('SELECT t.*, a.nick AS anick FROM threads t LEFT JOIN ads a ON a.id=t.ad_id WHERE t.id=?', [$tid])->fetch();
-  $who = $th ? ($col === 'notified_seller' ? buyer_nick($th) : (string)$th['anick']) : '';
-  if ($th && (int)$th[$col] > time() - 3600) return;
+  if ((int)$th[$col] > time() - 3600) return;
   q("UPDATE threads SET $col=? WHERE id=?", [time(), $tid]);
   send_mail($u['email'], 'Neue Nachricht auf '.cfg('site_name'),
     "Du hast eine neue Nachricht erhalten".($who !== '' ? " von $who" : '').".\nÖffne die Seite, um sie zu lesen: ".cfg('site_url')."\n\nDeine E-Mail-Adresse bleibt für andere verborgen.");
 }
+function act_push_on(): void {
+  $u = need_user(); rate('push', 60, 3600);
+  if (!push_save('user', (int)$u['id'], body())) fail('Mitteilungen gehen in diesem Browser leider nicht.');
+  $old = q("SELECT id FROM push WHERE kind='user' AND user_id=? ORDER BY id DESC LIMIT 100", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+  foreach (array_slice($old, 8) as $id) q('DELETE FROM push WHERE id=?', [$id]);
+  out(['ok'=>true]);
+}
+function act_push_off(): void { push_drop('user', (string)(body()['endpoint'] ?? '')); out(['ok'=>true]); }
 /** Text und/oder Foto aus dem Request. Gibt [text, jpegBinaryOderNull] zurueck. */
 function chat_payload(): array {
   $b = body();
@@ -436,6 +451,7 @@ function act_email_start(): void {
 }
 /* Anzeigen und Chats eines anonymen Browsers in das bestehende Konto uebernehmen */
 function merge_user(int $from, int $to): void {
+  ensure_push(); q("UPDATE push SET user_id=? WHERE user_id=? AND kind='user'", [$to, $from]);
   ensure_trust(); $tr = (int)q('SELECT trust FROM users WHERE id=?', [$from])->fetchColumn();
   if ($tr) { q('UPDATE users SET trust=trust+? WHERE id=?', [$tr, $to]); q('UPDATE users SET trust=0 WHERE id=?', [$from]); }
   q('UPDATE ads SET user_id=? WHERE user_id=?', [$to, $from]);

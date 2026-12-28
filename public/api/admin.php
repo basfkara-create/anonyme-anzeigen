@@ -18,6 +18,10 @@ if (isset($_GET['photo'])) {
   header('Content-Type: image/jpeg'); header('X-Content-Type-Options: nosniff'); echo base64_decode($ph['data']); exit;
 }
 $act = $_POST['do'] ?? '';
+if ($act === 'push_on' || $act === 'push_off') {   // Mitteilungen fuer dieses Geraet
+  $ok = true; if ($act === 'push_on') $ok = push_save('admin', 0, $_POST); else push_drop('admin', (string)($_POST['endpoint'] ?? ''));
+  header('Content-Type: application/json'); echo json_encode(['ok'=>$ok]); exit;
+}
 if ($act) {
   $id = (int)($_POST['id'] ?? 0);
   if ($act === 'hide') trust_reset($id);
@@ -90,7 +94,22 @@ $pics = function($a) use ($key, $h) {
 header('Content-Type: text/html; charset=utf-8');
 ?><!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Admin</title>
 <style>body{font-family:sans-serif;max-width:760px;margin:20px auto;padding:0 12px}.c{border:1px solid #ccc;border-radius:8px;padding:10px;margin:10px 0}small{color:#666}button{padding:6px 10px;margin:2px}.s span{display:inline-block;margin:4px 12px 4px 0}</style>
-<body><h2>Admin</h2><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
+<body><h2>Admin</h2><div class=c id=pbox style="display:none"><b>🔔 Mitteilungen auf diesem Gerät</b><br><small id=pst></small><br><button id=pbt style="background:#0f766e;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-weight:600;margin-top:6px"></button></div>
+<script>(function(){
+var K=<?=json_encode($key)?>,P=<?=json_encode(b64u(vapid()[1]))?>,$=function(i){return document.getElementById(i)};
+if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)return;
+function raw(s){s=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));return Uint8Array.from(s,function(c){return c.charCodeAt(0)})}
+function b(x){return btoa(String.fromCharCode.apply(null,new Uint8Array(x))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function send(d,o){var f=new FormData();f.append('key',K);f.append('do',d);for(var k in o)f.append(k,o[k]);return fetch('admin.php',{method:'POST',body:f}).then(function(r){return r.json()})}
+function on(){try{return localStorage.getItem('apush')==='1'&&Notification.permission==='granted'}catch(e){return false}}
+function save(v){try{localStorage.setItem('apush',v)}catch(e){}}
+function show(){$('pbox').style.display='block';$('pst').textContent=on()?'Eingeschaltet. Du bekommst Mitteilungen statt E-Mails.':Notification.permission==='denied'?'Im Browser gesperrt. Tippe links neben der Adresse auf das Symbol und erlaube Benachrichtigungen.':'Aus. Du bekommst E-Mails.';$('pbt').textContent=on()?'Ausschalten':'Einschalten';$('pbt').style.display=Notification.permission==='denied'?'none':''}
+function sub(){return navigator.serviceWorker.register('../sw.js',{scope:'../'}).then(function(){return navigator.serviceWorker.getRegistration('../')}).then(function(r){return new Promise(function(ok){if(r.active)return ok(r);var w=r.installing||r.waiting;w.addEventListener('statechange',function(){if(w.state==='activated')ok(r)})})}).then(function(r){return r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw(P)})}).then(function(s){return send('push_on',{endpoint:s.endpoint,p256dh:b(s.getKey('p256dh')),auth:b(s.getKey('auth')),lang:'de'})})}
+$('pbt').onclick=function(){
+ if(on()){navigator.serviceWorker.getRegistration('../').then(function(r){return r&&r.pushManager.getSubscription()}).then(function(s){if(s)return send('push_off',{endpoint:s.endpoint})}).then(function(){save('0');show()});return}
+ Notification.requestPermission().then(function(p){if(p!=='granted'){show();return}return sub().then(function(r){save(r.ok?'1':'0');show()})}).catch(function(e){$('pst').textContent='Geht in diesem Browser nicht ('+e.name+').'})};
+show();if(on())sub().catch(function(){});
+})()</script><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
 <h3>Zu prüfen (neue Fotos) / gemeldet</h3>
 <?php if (!$open) echo '<p>Nichts offen.</p>'; foreach ($open as $a): ?>
 <div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · <?=$a['status'] === 'ok' ? '<b style="color:#1e8e3e">online</b>' : 'noch nicht sichtbar'?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
