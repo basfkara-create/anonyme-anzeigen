@@ -401,7 +401,7 @@ function act_email_start(): void {
   $code = (string)random_int(100000, 999999);
   q('DELETE FROM codes WHERE user_id=?', [$u['id']]);
   q('INSERT INTO codes (user_id,email,code_hash,exp) VALUES (?,?,?,?)', [$u['id'],$e,hash('sha256', $code.cfg('salt','x')),time()+900]);
-  if (!send_mail($e, 'Dein Code für '.cfg('site_name'), "Dein Bestätigungscode: $code\nEr gilt 15 Minuten.")) fail('Die E-Mail konnte nicht gesendet werden. Bitte später noch einmal versuchen.', 503);
+  if (!send_mail($e, $code.' ist dein Code für '.cfg('site_name'), "Dein Bestätigungscode: $code\nEr gilt 15 Minuten.")) fail('Die E-Mail konnte nicht gesendet werden. Bitte später noch einmal versuchen.', 503);
   $r = ['ok'=>true]; if (cfg('debug', false)) $r['debug_code'] = $code;
   out($r);
 }
@@ -455,7 +455,7 @@ function act_login_start(): void {
     $code = (string)random_int(100000, 999999);
     q('DELETE FROM logincodes WHERE email_hash=?', [$eh]);
     q('INSERT INTO logincodes (email_hash,code_hash,exp) VALUES (?,?,?)', [$eh, hash('sha256', $code.cfg('salt','x')), time()+900]);
-    send_mail($e, 'Dein Anmelde-Code für '.cfg('site_name'), "Dein Code zum Anmelden: $code\nEr gilt 15 Minuten.\nWenn du das nicht warst, ignoriere diese E-Mail.");
+    send_mail($e, $code.' ist dein Anmelde-Code für '.cfg('site_name'), "Dein Code zum Anmelden: $code\nEr gilt 15 Minuten.\nWenn du das nicht warst, ignoriere diese E-Mail.");
     if (cfg('debug', false)) $r['debug_code'] = $code;
   }
   out($r); // gleiche Antwort, egal ob es ein Konto gibt (kein Ausspähen von Adressen)
