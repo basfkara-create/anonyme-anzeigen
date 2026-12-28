@@ -391,8 +391,8 @@ function act_report(): void {
 
 /* ---------- E-Mail bestätigen ---------- */
 function act_email_start(): void {
-  $u = need_user(); rate('email', 5, 3600);
-  $e = mb_strtolower(trim((string)(body()['email'] ?? '')));
+  $u = need_user(); rate('email', 12, 3600);
+  $e = mb_strtolower((string)preg_replace('/[\s\x{200B}-\x{200D}\x{FEFF}<>"\']+/u', '', (string)(body()['email'] ?? '')));
   if (!filter_var($e, FILTER_VALIDATE_EMAIL) || mb_strlen($e) > 190) fail('Bitte eine gültige E-Mail-Adresse eingeben.');
   $code = (string)random_int(100000, 999999);
   q('DELETE FROM codes WHERE user_id=?', [$u['id']]);
