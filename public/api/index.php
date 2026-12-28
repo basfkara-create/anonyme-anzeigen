@@ -109,7 +109,7 @@ function unread_total(array $u): int {
 }
 function act_me(): void {
   $u = user(false);
-  if (!$u) out(['ok'=>true,'status'=>'anon','ads'=>[],'unread'=>0,'adult'=>adult_ok(),'limits'=>['maxDays'=>3,'perDay'=>1]]);
+  if (!$u) out(['ok'=>true,'status'=>'anon','ads'=>[],'unread'=>0,'adult'=>adult_ok(),'limits'=>['maxDays'=>3,'perDay'=>20]]);
   $ads = q("SELECT * FROM ads WHERE user_id=? AND expires>? AND status<>'del' ORDER BY created DESC", [$u['id'], time() - 86400*3])->fetchAll();
   out(['ok'=>true,'status'=>(int)$u['verified'] === 1 ? 'verified' : 'anon','email'=>$u['email'] ? preg_replace('/(^.).*(@.*$)/', '$1***$2', $u['email']) : null,
        'ads'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), $ads), 'adult'=>adult_ok(),
