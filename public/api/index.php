@@ -145,7 +145,9 @@ function act_post(): void {
   $editId = (int)($b['edit_id'] ?? 0); $old = null;
   if ($editId) {
     $old = own_ad($u, $editId);
-    if (in_array($old['status'], ['hidden','del'], true) || (int)$old['expires'] < time()) fail('Diese Anzeige kann nicht mehr bearbeitet werden.');
+    // Wartet nur auf Freigabe: darf korrigiert werden. Gemeldet: gesperrt.
+    $rep = $old['status'] === 'hidden' && q("SELECT 1 FROM reports WHERE ad_id=? AND status='open'", [$editId])->fetch();
+    if ($old['status'] === 'del' || $rep || (int)$old['expires'] < time()) fail('Diese Anzeige kann nicht mehr bearbeitet werden.');
     if (($b['cat'] ?? '') !== $old['cat']) fail('Die Kategorie kann nicht geändert werden.');
   }
   $cat = (string)($b['cat'] ?? ''); if (!in_array($cat, CATS, true)) fail('Kategorie fehlt.');
