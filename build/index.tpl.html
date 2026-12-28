@@ -125,7 +125,7 @@ textarea.in{min-height:96px;resize:vertical}
 .star{display:inline-flex;align-items:center;justify-content:center;color:#6b7280}.star svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;pointer-events:none}.star.on{color:#eab308}.star.on svg{fill:#facc15}
 .sheet .star.big{float:right;width:44px;height:44px;margin:-4px 0 0 10px}.star.big svg{width:25px;height:25px}
 .dlb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dlb .btn{padding:8px 12px;font-size:14px}.dlb .link{margin-left:0;padding:6px 0}.dlc{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;text-align:left}
-.sub b.own{color:var(--acc)}.sub b.rsv{color:var(--warn)}.rsvb{background:#fef3c7;color:#92400e;border-radius:10px;padding:9px 12px;font-weight:600;margin:0 0 10px}#th-pin .rsvb{margin:8px 0 0;padding:6px 10px;font-size:13px}.tag.stat{background:#fef9c3;color:#713f12;font-weight:600}
+.sub b.own{color:var(--acc)}.card.rsd .thb img{opacity:.38;filter:grayscale(.7)}.card.rsd .av{opacity:.45}.card.rsd .txt,.card.rsd .prc{color:var(--mute)}.thb .rsvt{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);background:rgba(31,36,48,.86);color:#fff;font-size:12.5px;font-weight:700;text-align:center;padding:4px 0;border-radius:0}.sub b.rsv{color:var(--warn)}.rsvb{background:#fef3c7;color:#92400e;border-radius:10px;padding:9px 12px;font-weight:600;margin:0 0 10px}#th-pin .rsvb{margin:8px 0 0;padding:6px 10px;font-size:13px}.tag.stat{background:#fef9c3;color:#713f12;font-weight:600}
 /* Chat-Liste */
 .ctabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;scrollbar-width:none}
 .ctabs::-webkit-scrollbar{display:none}
@@ -576,13 +576,13 @@ function card(a,isMine,own){
   var acts=isMine?
     '<button class="rb" title="'+esc(t('edit'))+'" aria-label="'+esc(t('edit'))+'" onclick="editAd('+a.id+')">✏️</button><button class="rb" title="'+esc(t('renew'))+'" aria-label="'+esc(t('renew'))+'" onclick="renewAd('+a.id+')">🔄</button><button class="rb" title="'+esc(t('del'))+'" aria-label="'+esc(t('del'))+'" onclick="delAd('+a.id+')">🗑️</button>':
     own?'':'<button class="rb chb" title="'+esc(t('reply'))+'" aria-label="'+esc(t('reply'))+'" onclick="openChat('+a.id+')">💬</button>'+starBtn(a);
-  return '<div class="card c2'+(isMine||own?' my':'')+'"'+(a.id?' onclick="if(!event.target.closest(\'button\'))openAd('+a.id+')"':'')+'>'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+' '+verTag(a)+'</div><div class="sub">'+(a.resv?'<b class="rsv">'+esc(t(a.resv_me?'rs_me':'rs'))+'</b> · ':'')+(own?'<b class="own">'+esc(t('own_tag'))+'</b> · ':'')+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
+  return '<div class="card c2'+(isMine||own?' my':'')+(a.resv&&!a.resv_me?' rsd':'')+'"'+(a.id?' onclick="if(!event.target.closest(\'button\'))openAd('+a.id+')"':'')+'>'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+' '+verTag(a)+'</div><div class="sub">'+(a.resv&&(a.resv_me||!(a.photos||[]).length)?'<b class="rsv">'+esc(t(a.resv_me?'rs_me':'rs'))+'</b> · ':'')+(own?'<b class="own">'+esc(t('own_tag'))+'</b> · ':'')+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
 }
 function thumb(a,col){
   var fu=(a.photos||[]).map(function(i){return 'api/index.php?a=adimg&id='+i}),n=fu.length+(a.pv||[]).length;
   if(!n)return '<div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div>';
   var src=(a.photos||[]).length?'api/index.php?a=adimg&t=1&id='+a.photos[0]:a.pv[0];
-  return '<div class="thb"'+''+'><img src="'+src+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">'+(n>1?'<span>'+n+'</span>':'')+'</div>';
+  return '<div class="thb"'+''+'><img src="'+src+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">'+(n>1?'<span>'+n+'</span>':'')+(a.resv&&!a.resv_me?'<div class="rsvt">'+esc(t('rs'))+'</div>':'')+'</div>';
 }
 /* ---------- Foto gross: wischen zum Blaettern, zwei Finger oder Doppeltipp zum Vergroessern ---------- */
 var LB=[],LBI=0,Z={s:1,x:0,y:0};
