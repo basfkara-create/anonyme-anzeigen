@@ -422,7 +422,7 @@ function card(a,isMine){
   if(a.fin===true)tags+='<span class="tag fin">'+esc(t('fin_y'))+'</span>';
   if(a.fin===false)tags+='<span class="tag free">'+esc(t('fin_n'))+'</span>';
   var acts=isMine?
-    '<button class="btn ghost" onclick="renewAd('+a.id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="delAd('+a.id+')">'+esc(t('del'))+'</button>':
+    '<button class="btn ghost" onclick="editAd('+a.id+')">'+esc(t('edit'))+'</button><button class="btn ghost" onclick="renewAd('+a.id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="delAd('+a.id+')">'+esc(t('del'))+'</button>':
     '<button class="btn" onclick="openChat('+a.id+')">'+esc(t('reply'))+'</button><button class="link" onclick="openRep('+a.id+')">'+esc(t('report'))+'</button>';
   return '<div class="card'+(isMine?' my':'')+'"><div class="row"><div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div><div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div></div></div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div><div class="act">'+acts+'</div></div>';
 }
@@ -519,6 +519,12 @@ function emailVerify(){
   });
 }
 function renewAd(id){var d=ME.limits.maxDays;api('ad_renew',{id:id,days:d}).then(function(r){toast(r.ok?t('renewed',d):r.error);loadMe()})}
+function editAd(id){
+  var a=null;ME.ads.forEach(function(x){if(x.id===id)a=x});if(!a)return;
+  draft={edit:id,cat:a.cat,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice()};
+  if(a.fin!==null&&typeof a.fin!=='undefined')draft.fin=a.fin;
+  step=1;renderPost();openO('o-post');
+}
 function delAd(id){if(!confirm(t('del_q')))return;api('ad_delete',{id:id}).then(function(r){toast(r.ok?t('deleted'):r.error);loadMe()})}
 
 /* ---------- Anzeige aufgeben ---------- */
@@ -544,7 +550,7 @@ function renderPost(){
   var h=steps(step),s=$('postsheet');
   if(step===1){
     h+='<h2>'+esc(t('p_what'))+'</h2><p class="lead">'+esc(t('p_lead'))+'</p>';
-    h+='<label class="f">'+esc(t('p_cat'))+'</label>'+segCat();
+    h+='<label class="f">'+esc(t('p_cat'))+'</label>'+(draft.edit?'<p class="small">'+esc(t(CATKEY[draft.cat]))+'</p>':segCat());
     if(!isPeople(draft.cat))h+='<label class="f">'+esc(t('p_kind'))+'</label>'+seg('kind',[['biete',t('p_biete')],['suche',t('p_suche')]]);
     if(isPeople(draft.cat)){
       h+='<label class="f">'+esc(t('p_iam'))+'</label>'+seg('g',[['m',t('g_m')],['w',t('g_w')],['d',t('g_d')]]);
@@ -572,16 +578,17 @@ function renderPost(){
     h+=opt('mail',t('p_mail_t'),'<span class="pro">'+esc(t('p_mail_pro'))+'</span><span class="con">'+esc(t('p_mail_con'))+'</span><span>'+esc(t('p_mail_lim'))+'</span>');
     if(draft.reply==='mail'&&!ver)h+='<div class="card" id="emf3">'+emailForm()+'</div>';
     if(draft.reply==='mail'&&ver)h+='<p class="small">'+esc(t('p_mail_ok',ME.email||''))+'</p>';
-    h+='<label class="f">'+esc(t('p_dur'))+'</label><div class="seg">';
+    if(!draft.edit){h+='<label class="f">'+esc(t('p_dur'))+'</label><div class="seg">';
     [[1,t('d_today')],[2,t('d_we')],[3,t('d_3')],[7,t('d_7')],[30,t('d_30')]].forEach(function(d){var dis=d[0]>maxDays();h+='<button '+(dis?'disabled style="opacity:.4"':'')+' class="'+(draft.days===d[0]?'on':'')+'" onclick="draft.days='+d[0]+';renderPost()">'+esc(d[1])+'</button>'});
-    h+='</div><div class="foot"><button class="btn ghost" onclick="step=2;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
+    h+='</div>'}
+    h+='<div class="foot"><button class="btn ghost" onclick="step=2;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
   }
   if(step===4){
     var pp=isPeople(draft.cat);
     var a={id:0,cat:draft.cat,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
     h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*?<\/div><\/div>$/,'</div>')+'</div>';
     h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t('p_consent'))+'</label>';
-    h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(t('p_pub'))+'</button></div>';
+    h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
   }
   s.innerHTML=h;
 }
@@ -614,12 +621,12 @@ function nextPost(){
 }
 function publish(){
   $('pub').disabled=true;var pp=isPeople(draft.cat);
-  api('post',{cat:draft.cat,kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,consent:true}).then(function(r){
+  api('post',{cat:draft.cat,kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,consent:true}).then(function(r){
     if(!r.ok){$('pub').disabled=false;toast(r.error);if(r.need_adult){fillYears();openO('o-age')}return}
     closeO('o-post');$('region').value=draft.city;
     tab=draft.cat===ADULT?ADULT:'';kind='';
     renderTabs();loadList();loadMe();
-    toast(draft.reply==='site'?t('p_done_site'):t('p_done_mail'));
+    toast(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail')));
   });
 }
 

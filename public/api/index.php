@@ -137,6 +137,12 @@ function bad_text(string $t, string $cat = ''): ?string {
 function act_post(): void {
   $u = need_user(); rate('post', 10, 3600);
   $b = body(); $lim = limits($u);
+  $editId = (int)($b['edit_id'] ?? 0); $old = null;
+  if ($editId) {
+    $old = own_ad($u, $editId);
+    if (in_array($old['status'], ['hidden','del'], true) || (int)$old['expires'] < time()) fail('Diese Anzeige kann nicht mehr bearbeitet werden.');
+    if (($b['cat'] ?? '') !== $old['cat']) fail('Die Kategorie kann nicht geändert werden.');
+  }
   $cat = (string)($b['cat'] ?? ''); if (!in_array($cat, CATS, true)) fail('Kategorie fehlt.');
   if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
   if (empty($b['consent'])) fail('Bitte bestätige die Veröffentlichung.');
@@ -163,6 +169,11 @@ function act_post(): void {
   if ($cat === ADULT_CAT) { if (!isset($b['fin'])) fail('Bitte „Finanzielles Interesse“ angeben.'); $fin = !empty($b['fin']) ? 1 : 0; }
   $mode = (string)($b['reply_mode'] ?? 'site'); if (!in_array($mode, ['site','mail'], true)) $mode = 'site';
   if ($mode === 'mail' && (int)$u['verified'] !== 1) fail('Für Antworten per E-Mail bitte zuerst die E-Mail bestätigen.', 400, ['need_email'=>true]);
+  if ($old) {
+    q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=? WHERE id=?',
+      [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$old['id']]);
+    out(['ok'=>true,'id'=>(int)$old['id']]);
+  }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
   $today = q('SELECT COUNT(*) FROM ads WHERE user_id=? AND created>? AND status<>?', [$u['id'], time() - 86400, 'del'])->fetchColumn();
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);

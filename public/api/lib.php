@@ -217,7 +217,7 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
     'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
     'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'],
     'boost'=>(int)($a['boost'] ?? 0), 'mine'=>$viewerId !== null && (int)$a['user_id'] === $viewerId, 'status'=>$a['status'],
-  ];
+  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode']] : []);
 }
 
 /* ---------- Suche ---------- */
