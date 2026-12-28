@@ -66,7 +66,7 @@ main{padding:10px 14px}
 .btn.big{width:100%;padding:13px;font-size:16px}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .link{background:none;border:0;color:var(--mute);font-size:13px;cursor:pointer;text-decoration:underline;margin-left:auto}
-.totop{position:fixed;bottom:74px;left:50%;margin-left:150px;width:46px;height:46px;border-radius:23px;border:0;background:var(--acc);color:#fff;font-size:22px;box-shadow:0 3px 12px rgba(0,0,0,.3);z-index:7;display:none;cursor:pointer}.totop.on{display:block}
+.totop{position:fixed;bottom:84px;right:max(14px,calc(50% - 201px));width:46px;height:46px;border-radius:23px;border:0;background:var(--acc);color:#fff;font-size:22px;box-shadow:0 3px 12px rgba(0,0,0,.3);z-index:7;display:none;cursor:pointer}.totop.on{display:block}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px 12px;z-index:6}
 nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);cursor:pointer;min-width:64px;position:relative}
 nav button.on{color:var(--acc);font-weight:700}
@@ -504,28 +504,10 @@ function renderMine(){
   $('status').textContent=ME.status==='verified'?t('verified_s',ME.email||''):t('anon');
   $('verbox').innerHTML=ME.status==='verified'
     ?'<p class="small" style="margin:8px 0 0">'+esc(t('ver_ok'))+'</p><button class="btn ghost" style="margin-top:10px;width:100%" onclick="doLogout()">'+esc(t('logout'))+'</button>'
-    :'<p class="small" style="margin:6px 0 10px">'+esc(t('ver_why'))+'</p>'+emailForm()+loginBox();
+    :'<p class="small" style="margin:6px 0 10px">'+esc(t('ver_why'))+'</p>'+emailForm();
 }
 function emailForm(){
   return '<div class="emf"><input class="in" type="email" autocomplete="email" placeholder="'+esc(t('email_ph'))+'"><button class="btn ghost" style="margin-top:8px;width:100%" onclick="emailStart(this)">'+esc(t('send_code'))+'</button></div>';
-}
-var LOGIN_EMAIL='';
-function loginBox(){
-  return '<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e3ddd0"><p class="small" style="margin:0 0 8px">'+esc(t('login_hint'))+'</p><div id="lgf"><input class="in" id="lge" type="email" placeholder="'+esc(t('email_ph'))+'"><button class="btn ghost" style="margin-top:8px;width:100%" onclick="loginStart()">'+esc(t('login_btn'))+'</button></div></div>';
-}
-function loginStart(){
-  var e=$('lge').value.trim();
-  api('login_start',{email:e}).then(function(r){
-    if(!r.ok){toast(r.error);return}
-    LOGIN_EMAIL=e;
-    $('lgf').innerHTML='<p class="small">'+esc(t('login_sent'))+(r.debug_code?' (Test: '+r.debug_code+')':'')+'</p><input class="in" id="lgc" inputmode="numeric" placeholder="'+esc(t('code_ph'))+'"><button class="btn" style="margin-top:8px;width:100%" onclick="loginVerify()">'+esc(t('login_go'))+'</button>';
-  });
-}
-function loginVerify(){
-  api('login_verify',{email:LOGIN_EMAIL,code:$('lgc').value}).then(function(r){
-    if(!r.ok){toast(r.error);return}
-    toast(t('login_ok'));loadMe();
-  });
 }
 function doLogout(){api('logout',{}).then(function(){toast(t('logout_ok'));loadMe()})}
 function emailStart(b){
