@@ -431,10 +431,34 @@ function meta_get(string $k): string { return (string)(q('SELECT v FROM meta WHE
 function meta_set(string $k, string $v): void { q('DELETE FROM meta WHERE k=?', [$k]); q('INSERT INTO meta (k,v) VALUES (?,?)', [$k, $v]); }
 function admin_to(): string { return (string)cfg('admin_mail', 'kaischwarzkopf@gmail.com'); }
 function admin_link(): string { return rtrim((string)cfg('site_url'), '/').'/api/admin.php'; }
+/* Unterschriebene Marken fuer Knoepfe in der Admin-Mitteilung und das angemeldete Geraet: Inhalt|Ablauf|Unterschrift */
+function adm_sign(string $what, int $secs): string { $x = $what.'|'.(time() + $secs); return $x.'|'.hash_hmac('sha256', 'aa|'.$x, (string)cfg('admin_key')); }
+function adm_open(string $t): ?string {
+  $p = strrpos($t, '|'); if ($p === false || strlen((string)cfg('admin_key')) < 1) return null;
+  $x = substr($t, 0, $p); if (!hash_equals(hash_hmac('sha256', 'aa|'.$x, (string)cfg('admin_key')), substr($t, $p + 1))) return null;
+  $q = strrpos($x, '|'); return (int)substr($x, $q + 1) > time() ? substr($x, 0, $q) : null;
+}
+function adm_check(string $t): bool { return adm_open($t) === 'login'; }
+function approve_ad(int $id, int $mx): void {
+  $was = q('SELECT status FROM ads WHERE id=?', [$id])->fetch(); if (!$was || $was['status'] === 'del') return;
+  $pn = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0 AND id<=?', [$id, $mx])->fetchColumn();
+  if ($was['status'] === 'hidden' || $pn) trust_approved($id);   // keine Mitteilung an den Nutzer, die Anzeige ist einfach da
+  q('UPDATE adphotos SET ok=1 WHERE ad_id=? AND id<=?', [$id, $mx]); q("UPDATE ads SET status='ok', note='', sus='' WHERE id=?", [$id]);
+  q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); snap_save($id);
+}
+/** Zurueckgeben: unsichtbar, Nutzer soll aendern */
+function return_ad(int $id, string $why): void {
+  if ($why === '') $why = 'Bitte prüfe Text und Fotos deiner Anzeige.';
+  q("UPDATE ads SET status='hidden', note=? WHERE id=? AND status<>'del'", [$why, $id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]);
+  if (!q('SELECT snap FROM ads WHERE id=?', [$id])->fetchColumn()) snap_save($id);
+  tell_owner($id, 'ad_fix', $why);
+}
+/** Stand der Anzeige, auf den sich eine Mitteilung bezieht: aendert er sich, gelten ihre Knoepfe nicht mehr */
+function ad_mark(array $a): string { return (int)$a['id'].'-'.(int)q('SELECT MAX(id) FROM adphotos WHERE ad_id=?', [$a['id']])->fetchColumn().'-'.substr(hash('sha256', $a['text'].'|'.($a['price'] ?? '').'|'.$a['status']), 0, 12); }
 function admin_ping(int $adId, string $what): void {
   $pa = q('SELECT * FROM ads WHERE id=?', [$adId])->fetch(); if (!$pa) return;
   $pw = $pa['status'] === 'hidden' || q('SELECT 1 FROM adphotos WHERE ad_id=? AND ok=0 LIMIT 1', [$adId])->fetch();
-  if (push_to('admin', 0, fn($l) => [$what.($pw ? ': bitte prüfen' : ' ist online'), $pa['nick'].': '.preg_replace('/\s+/u', ' ', $pa['text'])], 'api/admin.php', 'adm'.$adId)) return;
+  if (push_to('admin', 0, fn($l) => admin_note($pa, $what, (bool)$pw), 'api/admin.php#a'.$adId, 'adm'.$adId)) return;
   $h = date('YmdH'); [$hh, $n] = array_pad(explode(':', meta_get('amh')), 2, '0'); $n = $hh === $h ? (int)$n : 0;
   if ($n < 15) {
     meta_set('amh', $h.':'.($n + 1));
@@ -447,6 +471,14 @@ function admin_ping(int $adId, string $what): void {
     error_log('admin mail: Versand fehlgeschlagen, wird wiederholt');
   }
   meta_set('apend', '1');
+}
+/** Titel, Text und Extras: Bilder als Collage, Knoepfe nur, wenn etwas zu entscheiden ist */
+function admin_note(array $a, string $what, bool $wait): array {
+  $new = q('SELECT id FROM adphotos WHERE ad_id=?'.($a['status'] === 'ok' ? ' AND ok=0' : '').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN);
+  $txt = preg_replace('/\s+/u', ' ', $a['text']); $pt = price_txt($a); $long = mb_strlen($txt) > 300;
+  $x = []; if ($new) $x['i'] = 'api/index.php?a=collage&t='.rawurlencode(adm_sign('pic-'.ad_mark($a), 2 * 86400));
+  if ($wait) { $x['k'] = adm_sign('act-'.ad_mark($a), 2 * 86400); $x['n'] = $a['status'] === 'hidden' ? 1 : 0; }   // n: Ablehnen moeglich
+  return [$what.($wait ? '' : ' ist online'), ($pt !== '' ? $pt.' · ' : '').$a['city'].(count($new) ? ' · '.count($new).' Foto(s)' : '')."\n".mb_substr($txt, 0, 300).($long ? ' … (gekürzt, bitte antippen)' : ''), $x];
 }
 function admin_flush(): void {
   if (meta_get('apend') === '') return;

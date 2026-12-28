@@ -71,8 +71,8 @@ function push_to(string $kind, int $uid, callable $text, string $url, string $to
   try {
     ensure_push(); $ok = false;
     foreach (q('SELECT * FROM push WHERE kind=?'.($kind === 'admin' ? '' : ' AND user_id='.$uid).' ORDER BY id DESC LIMIT 10', [$kind])->fetchAll() as $s) {
-      [$t, $b] = $text($s['lang']);
-      $st = push_post($s, json_encode(['t'=>$t, 'b'=>mb_substr($b, 0, 180), 'u'=>$url, 'g'=>$topic], JSON_UNESCAPED_UNICODE), $topic);
+      $m = $text($s['lang']);
+      $st = push_post($s, json_encode(['t'=>$m[0], 'b'=>mb_substr($m[1], 0, 420), 'u'=>$url, 'g'=>$topic] + ($m[2] ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $topic);
       if ($st >= 200 && $st < 300) $ok = true;
       elseif (in_array($st, [401, 403, 404, 410], true)) q('DELETE FROM push WHERE id=?', [$s['id']]);   // abgemeldet oder ungueltig
       else error_log('push: HTTP '.$st);

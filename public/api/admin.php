@@ -2,10 +2,13 @@
 declare(strict_types=1);
 require __DIR__.'/lib.php';
 $key = (string)($_POST['key'] ?? $_GET['key'] ?? '');
+// Einmal angemeldet, bleibt dieses Geraet 30 Tage angemeldet. Gilt nur zum Ansehen: jede Aktion braucht weiter den Schluessel aus dem Formular.
+if ($key === '' && $_SERVER['REQUEST_METHOD'] === 'GET' && adm_check((string)($_COOKIE['adm'] ?? ''))) $key = (string)cfg('admin_key');
 if (!hash_equals((string)cfg('admin_key'), $key)) { http_response_code(403); header('Content-Type: text/html; charset=utf-8'); ?>
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Admin</title>
 <body style="font-family:sans-serif;max-width:420px;margin:60px auto"><form method=post><h3>Admin</h3><input type=password name=key placeholder="Admin-Schluessel" style="width:100%;padding:10px"><br><br><button style="padding:10px 18px">Anmelden</button></form></body>
 <?php exit; }
+setcookie('adm', adm_sign('login', 30 * 86400), ['expires'=>time() + 30 * 86400, 'path'=>'/', 'httponly'=>true, 'samesite'=>'Strict', 'secure'=>!empty($_SERVER['HTTPS'])]);
 ensure_adphotos();
 if (isset($_GET['adphoto'])) {
   $ph = q('SELECT data, thumb FROM adphotos WHERE id=?', [(int)$_GET['adphoto']])->fetch();
@@ -27,21 +30,11 @@ if ($act) {
   if ($act === 'hide') trust_reset($id);
   if ($act === 'trust' || $act === 'untrust') { ensure_trust(); q('UPDATE users SET trust=? WHERE id=(SELECT user_id FROM ads WHERE id=?)', [$act === 'trust' ? trust_n() : 0, $id]); }
   if ($act === 'hide') q("UPDATE ads SET status='hidden' WHERE id=?", [$id]);
-  if ($act === 'restore') {
-    $was = q('SELECT user_id, status FROM ads WHERE id=?', [$id])->fetch(); $mx = (int)($_POST['maxp'] ?? 0);   // nur freigeben, was auf der Seite zu sehen war
-    $pn = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0 AND id<=?', [$id, $mx])->fetchColumn();
-    if ($was && ($was['status'] === 'hidden' || $pn)) trust_approved($id);   // freigegeben: keine Mitteilung, die Anzeige ist einfach da
-    q('UPDATE adphotos SET ok=1 WHERE ad_id=? AND id<=?', [$id, $mx]); q("UPDATE ads SET status='ok', note='', sus='' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); snap_save($id);
-  }
+  if ($act === 'restore') approve_ad($id, (int)($_POST['maxp'] ?? 0));   // nur freigeben, was auf der Seite zu sehen war
   if ($act === 'seen') snap_save($id);
   $why = trim(preg_replace('/\s+/u', ' ', implode('. ', array_filter([(string)($_POST['why'] ?? ''), (string)($_POST['why2'] ?? '')]))));
   $why = mb_substr($why, 0, 290);
-  if ($act === 'fix') {   // zurueckgeben: unsichtbar, Nutzer soll aendern
-    if ($why === '') $why = 'Bitte prüfe Text und Fotos deiner Anzeige.';
-    q("UPDATE ads SET status='hidden', note=? WHERE id=? AND status<>'del'", [$why, $id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]);
-    if (!q('SELECT snap FROM ads WHERE id=?', [$id])->fetchColumn()) snap_save($id);
-    tell_owner($id, 'ad_fix', $why);
-  }
+  if ($act === 'fix') return_ad($id, $why);
   if ($act === 'delete') tell_owner($id, 'ad_del', $why);
   if ($act === 'delphoto') q('DELETE FROM adphotos WHERE id=?', [(int)($_POST['pid'] ?? 0)]);
   if ($act === 'delete') { trust_reset($id); q('DELETE FROM adphotos WHERE ad_id=?', [$id]); q("UPDATE ads SET status='del' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
@@ -112,7 +105,7 @@ show();if(on())sub().catch(function(){});
 })()</script><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
 <h3>Zu prüfen (neue Fotos) / gemeldet</h3>
 <?php if (!$open) echo '<p>Nichts offen.</p>'; foreach ($open as $a): ?>
-<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · <?=$a['status'] === 'ok' ? '<b style="color:#1e8e3e">online</b>' : 'noch nicht sichtbar'?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
+<div class=c id="a<?=(int)$a['id']?>"><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · <?=$a['status'] === 'ok' ? '<b style="color:#1e8e3e">online</b>' : 'noch nicht sichtbar'?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
 <?=$diff($a)?><?=$pics($a)?>
 <?php foreach (q("SELECT reason, evidence FROM reports WHERE ad_id=? AND status='open'", [$a['id']])->fetchAll() as $r): ?>
 <br><small>Grund: <?=$h($r['reason'])?><?php if ($r['evidence']) echo '<br>Beleg: '.preg_replace_callback('/\[Foto #(\d+)\]/', fn($m) => '<a target=_blank href="admin.php?key='.urlencode($key).'&photo='.$m[1].'">[Foto #'.$m[1].']</a>', nl2br($h($r['evidence']))); ?></small><?php endforeach; ?>

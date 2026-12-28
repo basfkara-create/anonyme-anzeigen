@@ -26,6 +26,8 @@ try {
     case 'login_start':  need_post(); act_login_start();
     case 'login_verify': need_post(); act_login_verify();
     case 'logout':       need_post(); act_logout();
+    case 'collage':      act_collage();
+    case 'adm_act':      need_post(); act_adm_act();
     case 'push_key':     out(['ok'=>true, 'key'=>b64u(vapid()[1])]);
     case 'push_on':      need_post(); act_push_on();
     case 'push_off':     need_post(); act_push_off();
@@ -274,6 +276,33 @@ function notify(int $uid, int $tid, string $col): void {
   q("UPDATE threads SET $col=? WHERE id=?", [time(), $tid]);
   send_mail($u['email'], 'Neue Nachricht auf '.cfg('site_name'),
     "Du hast eine neue Nachricht erhalten".($who !== '' ? " von $who" : '').".\nÖffne die Seite, um sie zu lesen: ".cfg('site_url')."\n\nDeine E-Mail-Adresse bleibt für andere verborgen.");
+}
+/* Knoepfe der Admin-Mitteilung: gueltig nur mit Unterschrift und nur, solange die Anzeige unveraendert ist */
+function adm_ad(string $kind, string $t): ?array {
+  ensure_adphotos(); ensure_sub(); ensure_price();
+  $x = adm_open($t); if ($x === null || strpos($x, $kind.'-') !== 0) return null;
+  $a = q('SELECT * FROM ads WHERE id=?', [(int)substr($x, strlen($kind) + 1)])->fetch();
+  return $a && ($kind === 'pic' || ad_mark($a) === substr($x, strlen($kind) + 1)) ? $a : null;
+}
+function act_adm_act(): void {
+  rate('admact', 120, 3600); $b = body(); $a = adm_ad('act', (string)($b['k'] ?? ''));
+  if (!$a) fail('Die Anzeige wurde inzwischen geändert oder schon erledigt. Antippen zum Ansehen.', 409);
+  if (($b['do'] ?? '') === 'ok') { approve_ad((int)$a['id'], (int)explode('-', ad_mark($a))[1]); out(['ok'=>true, 'msg'=>'✓ Erlaubt, ist online']); }
+  if (($b['do'] ?? '') === 'no' && $a['status'] === 'hidden') { return_ad((int)$a['id'], ''); out(['ok'=>true, 'msg'=>'✕ Abgelehnt, bleibt unsichtbar']); }
+  fail('Unbekannte Aktion', 400);
+}
+/* Alle zu pruefenden Fotos in einem Bild (2:1), damit nichts ungesehen freigegeben wird */
+function act_collage(): void {
+  $a = adm_ad('pic', (string)($_GET['t'] ?? '')); if (!$a) { http_response_code(404); exit; }
+  $p = q('SELECT thumb FROM adphotos WHERE ad_id=?'.($a['status'] === 'ok' ? ' AND ok=0' : '').' ORDER BY pos, id LIMIT 10', [$a['id']])->fetchAll(PDO::FETCH_COLUMN);
+  $n = count($p); if (!$n) { http_response_code(404); exit; }
+  $c = $n <= 1 ? 1 : ($n <= 2 ? 2 : ($n <= 3 ? 3 : ($n <= 4 ? 4 : ($n <= 6 ? 3 : ($n <= 8 ? 4 : 5))))); $r = (int)ceil($n / $c); $W = 1024; $H = 512;
+  $im = imagecreatetruecolor($W, $H); imagefill($im, 0, 0, imagecolorallocate($im, 30, 34, 44)); $cw = $W / $c; $ch = $H / $r;
+  foreach ($p as $i => $d) {
+    $s = @imagecreatefromstring(base64_decode($d)); if (!$s) continue; $w = imagesx($s); $h = imagesy($s); $k = min(($cw - 6) / $w, ($ch - 6) / $h);
+    imagecopyresampled($im, $s, (int)(($i % $c) * $cw + ($cw - $w * $k) / 2), (int)(intdiv($i, $c) * $ch + ($ch - $h * $k) / 2), 0, 0, (int)($w * $k), (int)($h * $k), $w, $h); imagedestroy($s);
+  }
+  header('Content-Type: image/jpeg'); header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff'); imagejpeg($im, null, 82); exit;
 }
 function act_push_on(): void {
   $u = need_user(); rate('push', 60, 3600);
