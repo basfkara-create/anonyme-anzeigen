@@ -52,6 +52,9 @@ main{padding:10px 14px}
 .tag.ks{background:#fce7f3;color:#9d174d}
 .tag.tg{background:#ede9fe;color:#5b21b6}
 .tag.ex{background:#e0e7ff;color:#3730a3}
+.card.c2{display:flex;gap:10px;align-items:flex-start;padding:10px}.card.c2 .meta{min-width:0}.card.c2 .txt{margin:4px 0 6px;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.card.c2 .tags{margin-bottom:0}.card.c2 .act{flex-direction:column;gap:6px;flex:none}
+.th{position:relative;flex:none;width:92px;height:92px;border-radius:12px;overflow:hidden;background:#eee;cursor:zoom-in}.th img{width:100%;height:100%;object-fit:cover}.th span{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;border-radius:9px;padding:1px 6px}
+.rb{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer}.rb.pri{background:var(--acc);border-color:var(--acc)}
 .card.exm{border-style:dashed;opacity:.92}
 .card.exm .hint{font-size:13px;color:var(--mute);margin-top:8px}
 .ver{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--ok);font-weight:600}
@@ -273,7 +276,7 @@ textarea.in{min-height:96px;resize:vertical}
 </div></div>
 
 <!-- Foto gross -->
-<div class="ov" id="o-lb" style="z-index:50" onclick="closeO('o-lb')"><img id="lbimg" alt=""></div>
+<div class="ov" id="o-lb" style="z-index:50" onclick="lbTap()"><img id="lbimg" alt=""></div>
 
 <div class="toast" id="toast"></div>
 
@@ -620,18 +623,19 @@ function card(a,isMine){
   if(a.fin===true)tags+='<span class="tag fin">'+esc(t('fin_y'))+'</span>';
   if(a.fin===false)tags+='<span class="tag free">'+esc(t('fin_n'))+'</span>';
   var acts=isMine?
-    '<button class="btn ghost" onclick="editAd('+a.id+')">'+esc(t('edit'))+'</button><button class="btn ghost" onclick="renewAd('+a.id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="delAd('+a.id+')">'+esc(t('del'))+'</button>':
-    '<button class="btn" onclick="openChat('+a.id+')">'+esc(t('reply'))+'</button><button class="link" onclick="openRep('+a.id+')">'+esc(t('report'))+'</button>';
-  return '<div class="card'+(isMine?' my':'')+'"><div class="row"><div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div><div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div></div></div>'+gallery(a)+'<div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div><div class="act">'+acts+'</div></div>';
+    '<button class="rb" title="'+esc(t('edit'))+'" aria-label="'+esc(t('edit'))+'" onclick="editAd('+a.id+')">✏️</button><button class="rb" title="'+esc(t('renew'))+'" aria-label="'+esc(t('renew'))+'" onclick="renewAd('+a.id+')">🔄</button><button class="rb" title="'+esc(t('del'))+'" aria-label="'+esc(t('del'))+'" onclick="delAd('+a.id+')">🗑️</button>':
+    '<button class="rb pri" title="'+esc(t('reply'))+'" aria-label="'+esc(t('reply'))+'" onclick="openChat('+a.id+')">💬</button><button class="rb" title="'+esc(t('report'))+'" aria-label="'+esc(t('report'))+'" onclick="openRep('+a.id+')">🚩</button>';
+  return '<div class="card c2'+(isMine?' my':'')+'">'+thumb(a,col)+'<div class="meta"><div class="name">'+esc(a.nick)+(a.ver?'<span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</div><div class="sub">'+esc(sub.join(' · '))+'</div><div class="txt">'+esc(a.text).replace(/\n/g,'<br>')+'</div><div class="tags">'+tags+'</div></div><div class="act">'+acts+'</div></div>';
 }
-function gallery(a){
-  var th=[],fu=[];
-  (a.photos||[]).forEach(function(i){th.push('api/index.php?a=adimg&t=1&id='+i);fu.push('api/index.php?a=adimg&id='+i)});
-  (a.pv||[]).forEach(function(d){th.push(d);fu.push('')});
-  if(!th.length)return '';
-  return '<div class="gal">'+th.map(function(s,i){return '<img src="'+s+'" alt="" loading="lazy"'+(fu[i]?' onclick="lbOpen(this.getAttribute(\'data-f\'))" data-f="'+fu[i]+'"':'')+' onerror="this.style.display=\'none\'">'}).join('')+'</div>';
+function thumb(a,col){
+  var fu=(a.photos||[]).map(function(i){return 'api/index.php?a=adimg&id='+i}),n=fu.length+(a.pv||[]).length;
+  if(!n)return '<div class="av" style="background:'+col+'">'+esc(a.nick.charAt(0).toUpperCase())+'</div>';
+  var src=(a.photos||[]).length?'api/index.php?a=adimg&t=1&id='+a.photos[0]:a.pv[0];
+  return '<div class="th"'+(fu.length?' data-f="'+fu.join('|')+'" onclick="lbOpen(this.getAttribute(\'data-f\'))"':'')+'><img src="'+src+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">'+(n>1?'<span>'+n+'</span>':'')+'</div>';
 }
-function lbOpen(u){$('lbimg').src=u;openO('o-lb')}
+var LB=[],LBI=0;
+function lbOpen(u){LB=u.split('|');LBI=0;$('lbimg').src=LB[0];openO('o-lb')}
+function lbTap(){if(LBI<LB.length-1){LBI++;$('lbimg').src=LB[LBI]}else closeO('o-lb')}
 
 /* ---------- Beispiel-Anzeigen (nur wenn leer, ohne Filter) ---------- */
 var EXKEY={'Waren':'ex_Waren','Dienste':'ex_Dienste','Spaziergang & Treffen':'ex_walk','Kennenlernen 18+':'ex_adult'};
@@ -793,7 +797,7 @@ function renderPost(){
   if(step===4){
     var pp=isPeople(draft.cat);
     var a={id:0,cat:draft.cat,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,pv:(draft.photos||[]),photos:(draft.old||[]),fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
-    h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*?<\/div><\/div>$/,'</div>')+'</div>';
+    h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*<\/div><\/div>$/,'</div>')+'</div>';
     h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t('p_consent'))+'</label>';
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
   }
