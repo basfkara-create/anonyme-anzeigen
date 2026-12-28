@@ -613,7 +613,7 @@ function renderPost(){
     if(draft.reply==='mail'&&!ver)h+='<div class="card" id="emf3">'+emailForm()+'</div>';
     if(draft.reply==='mail'&&ver)h+='<p class="small">'+esc(t('p_mail_ok',ME.email||''))+'</p>';
     if(!draft.edit){h+='<label class="f">'+esc(t('p_dur'))+'</label><div class="seg">';
-    [[1,t('d_today')],[2,t('d_we')],[3,t('d_3')],[7,t('d_7')],[30,t('d_30')]].forEach(function(d){var dis=d[0]>maxDays();h+='<button '+(dis?'disabled style="opacity:.4"':'')+' class="'+(draft.days===d[0]?'on':'')+'" onclick="draft.days='+d[0]+';renderPost()">'+esc(d[1])+'</button>'});
+    [1,2,3,5,7,14,30].map(function(n){return [n,n===1?t('d_one'):t('d_n',n)]}).forEach(function(d){var dis=d[0]>maxDays();h+='<button '+(dis?'disabled style="opacity:.4"':'')+' class="'+(draft.days===d[0]?'on':'')+'" onclick="draft.days='+d[0]+';renderPost()">'+esc(d[1])+'</button>'});
     h+='</div>'}
     h+='<div class="foot"><button class="btn ghost" onclick="step=2;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
   }
