@@ -174,7 +174,6 @@ textarea.in{min-height:96px;resize:vertical}
   <header>
     <div class="top">
       <div class="logo" style="display:flex;align-items:center;gap:8px"><img src="logo.png" alt="" width="34" height="34" style="border-radius:6px;display:block"><span style="color:inherit">AnonymeAnzeigen</span></div>
-      <select class="sel" id="lang" aria-label="Sprache"><option value="de">Deutsch</option><option value="uk">Українська</option><option value="ru">Русский</option></select>
     </div>
     <div class="row2">
       <button class="locb" id="locb" aria-label="Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
@@ -210,6 +209,7 @@ textarea.in{min-height:96px;resize:vertical}
     <div class="card"><b id="statl"></b> <span id="status"></span>
       <div id="verbox"></div>
     </div>
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b id="langl"></b><select class="sel" id="lang" aria-label="Sprache"><option value="de">Deutsch</option><option value="uk">Українська</option><option value="ru">Русский</option></select></div>
   </main></div>
 
   <div class="legal"><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="regeln.html">Regeln</a><div class="small" id="legalnote" style="margin-top:2px"></div></div>
@@ -335,7 +335,7 @@ function detectLang(){
   return 'de';
 }
 function setLang(l,keep){
-  L=l;document.documentElement.lang=l;$('lang').value=l;if(!keep)store('lang',l);
+  L=l;document.documentElement.lang=l;$('lang').value=l;$('langl').textContent=({de:'Sprache',uk:'Мова',ru:'Язык'})[l];if(!keep)store('lang',l);
   $('q').placeholder=t('search');
   $('locb').title=t('loc_title');
   $('nl-feed').textContent=t('feed');$('nl-chat').textContent=t('chat');$('nl-me').textContent=t('me');$('n-plus').setAttribute('aria-label',t('post_aria'));
