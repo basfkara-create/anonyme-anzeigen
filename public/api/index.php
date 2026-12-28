@@ -405,6 +405,20 @@ function act_email_start(): void {
   $r = ['ok'=>true]; if (cfg('debug', false)) $r['debug_code'] = $code;
   out($r);
 }
+/* Anzeigen und Chats eines anonymen Browsers in das bestehende Konto uebernehmen */
+function merge_user(int $from, int $to): void {
+  q('UPDATE ads SET user_id=? WHERE user_id=?', [$to, $from]);
+  foreach (q('SELECT id, buyer_id, seller_id FROM threads WHERE buyer_id=? OR seller_id=?', [$from, $from])->fetchAll() as $th) {
+    $col = (int)$th['buyer_id'] === $from ? 'buyer_id' : 'seller_id';
+    $other = (int)($col === 'buyer_id' ? $th['seller_id'] : $th['buyer_id']);
+    if ($other === $to) continue;   // Chat mit sich selbst bleibt, wie er ist
+    try {
+      q("UPDATE threads SET $col=? WHERE id=?", [$to, $th['id']]);
+      q('UPDATE messages SET sender_id=? WHERE thread_id=? AND sender_id=?', [$to, $th['id'], $from]);
+      q('UPDATE photos SET user_id=? WHERE thread_id=? AND user_id=?', [$to, $th['id'], $from]);
+    } catch (Throwable $e) { /* Chat zu dieser Anzeige gibt es im Konto schon */ }
+  }
+}
 function act_email_verify(): void {
   $u = need_user(); rate('everify', 15, 3600);
   $code = preg_replace('/\D/', '', (string)(body()['code'] ?? ''));
@@ -413,8 +427,17 @@ function act_email_verify(): void {
   q('UPDATE codes SET tries=tries+1 WHERE id=?', [$c['id']]);
   if (!hash_equals($c['code_hash'], hash('sha256', $code.cfg('salt','x')))) fail('Falscher Code.');
   $eh = hash('sha256', $c['email'].cfg('salt','x'));
-  if (q('SELECT 1 FROM users WHERE email_hash=? AND verified=1 AND id<>?', [$eh, $u['id']])->fetch())
-    fail('Diese E-Mail gehört schon zu einem Konto. Bitte unter „Anmelden“ einloggen.');
+  $ex = q('SELECT * FROM users WHERE email_hash=? AND verified=1 AND id<>?', [$eh, $u['id']])->fetch();
+  if ($ex) {   // Adresse hat schon ein Konto: der Code beweist, dass es dieselbe Person ist -> anmelden und Anonymes mitnehmen
+    if ((int)$u['verified'] === 1) fail('Diese E-Mail gehört schon zu einem anderen Konto. Bitte zuerst abmelden.');
+    if (banned($ex)) fail('Du bist gesperrt. Wenn du das für einen Fehler hältst, schreibe an die Adresse im Impressum.', 403);
+    merge_user((int)$u['id'], (int)$ex['id']);
+    q('DELETE FROM codes WHERE user_id=?', [$u['id']]);
+    $t = bin2hex(random_bytes(32));
+    q('INSERT INTO sessions (user_id, token_hash, created) VALUES (?,?,?)', [$ex['id'], hash('sha256', $t), time()]);
+    cookie_set('iid', $t, 400);
+    out(['ok'=>true]);
+  }
   q('UPDATE users SET email=?, email_hash=?, verified=1 WHERE id=?', [$c['email'], $eh, $u['id']]);
   q('DELETE FROM codes WHERE user_id=?', [$u['id']]);
   out(['ok'=>true]);
