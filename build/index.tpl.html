@@ -124,7 +124,14 @@ textarea.in{min-height:96px;resize:vertical}
 .ctabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;scrollbar-width:none}
 .ctabs::-webkit-scrollbar{display:none}
 .ci{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
-.ci:last-child{border-bottom:0}
+.ciw{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.ciw:last-child{border-bottom:0}
+.ciw .ci{border-bottom:0;background:#fff;position:relative;touch-action:pan-y;transition:transform .18s;user-select:none;-webkit-user-select:none}
+.ciw .ci.mv{transition:none}
+.ciw .sdel{position:absolute;right:0;top:0;bottom:0;width:96px;border:0;background:#dc2626;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;visibility:hidden;touch-action:pan-y}
+.ciw.sw .sdel{visibility:visible}
+.ci .urn{flex:none;align-self:center;width:40px;height:40px;margin-right:-8px;border:0;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ci .urn svg{width:20px;height:20px}
 .ci .meta{min-width:0}
 .ci .l1{display:flex;gap:8px;align-items:baseline}
 .ci .l1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -958,16 +965,53 @@ function loadChatList(){
   });
 }
 var SYSNEW={};
+/* Loeschen in der Liste: Papierkorb oder nach links wischen */
+function urn(k,id){return '<button class="urn" aria-label="'+esc(t('sw_del'))+'" onclick="event.stopPropagation();delRow(\''+k+'\','+id+',true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>'}
+function swRow(h,k,id){return '<div class="ciw"><button class="sdel" onclick="delRow(\''+k+'\','+id+',false)">'+esc(t('sw_del'))+'</button>'+h+'</div>'}
+function delRow(k,id,ask){
+  if(k==='t'){var x=THR.filter(function(y){return y.id===id})[0];if(!confirm(t(x&&x.gone?'sw_q':'del_confirm')))return swClose()}
+  else if(ask&&!confirm(t('sw_qs')))return swClose();
+  api(k==='t'?'thread_delete':'sys_delete',k==='t'?{thread:id}:{id:id}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    if(k==='t')THR=THR.filter(function(y){return y.id!==id});else SYS=SYS.filter(function(y){return y.id!==id});
+    SW=null;renderChatList();toast(t(k==='t'?'chat_deleted':'sw_done'));pollBadge();
+  });
+}
+var SW=null;
+function swSet(w,x){w.classList.toggle('sw',x<0);w.querySelector('.ci').style.transform=x<0?'translateX('+x+'px)':''}
+function swClose(){Array.prototype.forEach.call(document.querySelectorAll('#chatlist .ciw.sw'),function(w){swSet(w,0)})}
+(function(){
+  var L=$('chatlist'),g=null,eat=0;
+  L.addEventListener('pointerdown',function(e){
+    g=null;var w=e.target.closest('.ciw');if(!w||e.button>0)return;
+    var c=w.querySelector('.ci'),o=w.classList.contains('sw');
+    Array.prototype.forEach.call(L.querySelectorAll('.ciw.sw'),function(z){if(z!==w)swSet(z,0)});
+    g={w:w,c:c,x:e.clientX,y:e.clientY,b:o?-96:0,o:o,on:false,id:e.pointerId,r:!!e.target.closest('.sdel')};
+  });
+  L.addEventListener('pointermove',function(e){
+    if(!g||e.pointerId!==g.id)return;var dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.on){if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy))return;g.on=true;SW=1;g.c.classList.add('mv');try{g.c.setPointerCapture(g.id)}catch(_){}}
+    g.d=Math.max(-130,Math.min(0,g.b+dx));swSet(g.w,g.d);
+  });
+  function up(e){
+    if(!g||e.pointerId!==g.id)return;var z=g;g=null;z.c.classList.remove('mv');SW=null;
+    if(z.on){eat=Date.now();swSet(z.w,(z.o?z.d<-70:z.d<-40)?-96:0)}
+    else if(z.o&&!z.r&&e.type==='pointerup'){eat=Date.now();swSet(z.w,0)}
+  }
+  L.addEventListener('pointerup',up);L.addEventListener('pointercancel',up);
+  L.addEventListener('click',function(e){if(Date.now()-eat<90){e.stopPropagation();e.preventDefault()}},true);
+})();
 function sysRow(s){
   var txt=s.code==='welcome'?t('s_welcome',SITE):s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_fix'?t('s_fix',s.txt||''):s.code==='ad_del'?t('s_del',s.txt||'–'):'';if(!txt)return '';
   var mine=s.ref&&(ME.ads||[]).some(function(a){return a.id===s.ref});
-  return '<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+'</div></div></div>';
+  return swRow('<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+'</div></div>'+urn('s',s.id)+'</div>','s',s.id);
 }
 function threadRow(x){
     var pv=x.gone?t('gone'):((x.mine_last?t('you'):'')+(x.photo&&!x.last?'📷 '+t('photo_l'):x.last));
-    return '<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+nickCol(x.nick)+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div></div>';
+    return swRow('<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+nickCol(x.nick)+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div>'+urn('t',x.id)+'</div>','t',x.id);
 }
 function renderChatList(){
+  if(SW)return;   /* gerade wird gewischt */
   var tabs=[['all','ct_all'],['buyer','ct_buyer'],['seller','ct_seller']];
   var un={all:0,buyer:0,seller:0};if(!(CT in un))CT='all';
   THR.forEach(function(x){un[x.role]+=x.unread;un.all+=x.unread});

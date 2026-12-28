@@ -124,7 +124,14 @@ textarea.in{min-height:96px;resize:vertical}
 .ctabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;scrollbar-width:none}
 .ctabs::-webkit-scrollbar{display:none}
 .ci{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
-.ci:last-child{border-bottom:0}
+.ciw{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.ciw:last-child{border-bottom:0}
+.ciw .ci{border-bottom:0;background:#fff;position:relative;touch-action:pan-y;transition:transform .18s;user-select:none;-webkit-user-select:none}
+.ciw .ci.mv{transition:none}
+.ciw .sdel{position:absolute;right:0;top:0;bottom:0;width:96px;border:0;background:#dc2626;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;visibility:hidden;touch-action:pan-y}
+.ciw.sw .sdel{visibility:visible}
+.ci .urn{flex:none;align-self:center;width:40px;height:40px;margin-right:-8px;border:0;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ci .urn svg{width:20px;height:20px}
 .ci .meta{min-width:0}
 .ci .l1{display:flex;gap:8px;align-items:baseline}
 .ci .l1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -343,7 +350,7 @@ ct_all:'Alle',ct_buyer:'Meine Antworten',ct_seller:'Meine Anzeigen',ct_sys:'Syst
 chat_empty:'Noch keine Unterhaltungen.<br>Antworte auf eine Anzeige oder warte auf Antworten.',chat_note:'Alle Antworten laufen über diese Seite. Deine E-Mail-Adresse oder Telefonnummer sieht niemand.',
 you:'Du: ',photo_l:'Foto',gone:'Der Kontakt hat den Chat gelöscht',th_buyer:'Interessent für deine Anzeige',th_name:'Dein Name in diesem Chat (nach der ersten Nachricht fest):',th_as:'Du schreibst als {0}',thr_sys:'Alle Nachrichten laufen über die Seite. Deine Kontaktdaten bleiben verborgen.',
 msg_ph:'Nachricht schreiben',send:'Senden',show_photo:'Foto anzeigen',photo_gone:'Foto gelöscht',m_report:'Melden',m_delete:'Chat löschen',m_tg:'Zu Telegram wechseln',
-del_confirm:'Chat für dich löschen? Der Kontakt sieht dann, dass du ihn gelöscht hast.',chat_deleted:'Chat gelöscht',gone_banner:'Der Kontakt hat den Chat gelöscht. Du kannst nichts mehr schreiben.',
+del_confirm:'Chat für dich löschen? Der Kontakt sieht dann, dass du ihn gelöscht hast.',chat_deleted:'Chat gelöscht',sw_del:'Löschen',sw_q:'Chat löschen?',sw_qs:'Mitteilung löschen?',sw_done:'Gelöscht',gone_banner:'Der Kontakt hat den Chat gelöscht. Du kannst nichts mehr schreiben.',
 warn_contacts:'Achtung: Wenn du Kontaktdaten tauschst, verlässt du die Seite. Wir können dann bei Problemen nichts nachweisen.',tip:'Tipp: Bleib im Chat hier. Nur so können wir bei einer Beschwerde helfen.',
 photo_rule:'Keine Nacktbilder und keine pornografischen Fotos. Solche Fotos werden gelöscht und das Konto wird gesperrt. Foto trotzdem senden?',photo_sending:'Foto wird verkleinert …',photo_fail:'Foto konnte nicht geladen werden',
 s_welcome:'Willkommen bei {0}! Alle Nachrichten laufen über die Seite. Überweise nie Geld im Voraus und triff dich zuerst an einem öffentlichen Ort.',plz_ph:'PLZ oder Ort',plz_none:'Nichts gefunden',s_ok:'Deine Anzeige wurde geprüft und ist jetzt sichtbar.',s_hidden:'Deine Anzeige wurde nach mehreren Meldungen versteckt und wird geprüft.',no_sys:'Keine Systemnachrichten.',
@@ -407,7 +414,7 @@ ct_all:'Усі',ct_buyer:'Мої відповіді',ct_seller:'Мої огол�
 chat_empty:'Розмов поки немає.<br>Відповідай на оголошення або чекай на відповіді.',chat_note:'Усі відповіді йдуть через цей сайт. Твого e-mail чи номера телефону ніхто не бачить.',
 you:'Ти: ',photo_l:'Фото',gone:'Контакт видалив чат',th_buyer:'Зацікавлений у твоєму оголошенні',th_name:'Твоє ім’я в цьому чаті (після першого повідомлення незмінне):',th_as:'Ти пишеш як {0}',thr_sys:'Усі повідомлення йдуть через сайт. Твої контактні дані залишаються прихованими.',
 msg_ph:'Напиши повідомлення',send:'Надіслати',show_photo:'Показати фото',photo_gone:'Фото видалено',m_report:'Поскаржитись',m_delete:'Видалити чат',m_tg:'Перейти в Telegram',
-del_confirm:'Видалити чат для себе? Контакт побачить, що ти його видалив(ла).',chat_deleted:'Чат видалено',gone_banner:'Контакт видалив чат. Писати більше не можна.',
+del_confirm:'Видалити чат для себе? Контакт побачить, що ти його видалив(ла).',chat_deleted:'Чат видалено',sw_del:'Видалити',sw_q:'Видалити чат?',sw_qs:'Видалити повідомлення?',sw_done:'Видалено',gone_banner:'Контакт видалив чат. Писати більше не можна.',
 warn_contacts:'Увага: якщо обмінюєшся контактами, ти залишаєш сайт. Тоді ми не зможемо нічого довести у разі проблем.',tip:'Порада: залишайся в чаті тут. Лише так ми можемо допомогти зі скаргою.',
 photo_rule:'Жодних оголених та порнографічних фото. Такі фото видаляються, а акаунт блокується. Все одно надіслати фото?',photo_sending:'Фото зменшується …',photo_fail:'Не вдалося завантажити фото',
 s_welcome:'Ласкаво просимо на {0}! Усі повідомлення йдуть через сайт. Ніколи не переказуй гроші наперед і спершу зустрічайся в публічному місці.',plz_ph:'Індекс або місто',plz_none:'Нічого не знайдено',s_ok:'Твоє оголошення перевірено, його вже видно.',s_hidden:'Твоє оголошення приховано після кількох скарг, воно перевіряється.',no_sys:'Системних повідомлень немає.',
@@ -471,7 +478,7 @@ ct_all:'Все',ct_buyer:'Мои ответы',ct_seller:'Мои объявле�
 chat_empty:'Разговоров пока нет.<br>Отвечай на объявление или жди ответов.',chat_note:'Все ответы идут через этот сайт. Твой e-mail или номер телефона никто не видит.',
 you:'Ты: ',photo_l:'Фото',gone:'Собеседник удалил чат',th_buyer:'Пишет по твоему объявлению',th_name:'Твоё имя в этом чате (после первого сообщения не меняется):',th_as:'Ты пишешь как {0}',thr_sys:'Все сообщения идут через сайт. Твои контактные данные остаются скрытыми.',
 msg_ph:'Напиши сообщение',send:'Отправить',show_photo:'Показать фото',photo_gone:'Фото удалено',m_report:'Пожаловаться',m_delete:'Удалить чат',m_tg:'Перейти в Telegram',
-del_confirm:'Удалить чат для себя? Собеседник увидит, что ты его удалил(а).',chat_deleted:'Чат удалён',gone_banner:'Собеседник удалил чат. Писать больше нельзя.',
+del_confirm:'Удалить чат для себя? Собеседник увидит, что ты его удалил(а).',chat_deleted:'Чат удалён',sw_del:'Удалить',sw_q:'Удалить чат?',sw_qs:'Удалить сообщение?',sw_done:'Удалено',gone_banner:'Собеседник удалил чат. Писать больше нельзя.',
 warn_contacts:'Внимание: если обмениваешься контактами, ты покидаешь сайт. Тогда мы ничего не сможем доказать при проблемах.',tip:'Совет: оставайся в чате здесь. Только так мы можем помочь с жалобой.',
 photo_rule:'Никаких обнажённых и порнографических фото. Такие фото удаляются, а аккаунт блокируется. Всё равно отправить фото?',photo_sending:'Фото уменьшается …',photo_fail:'Не удалось загрузить фото',
 s_welcome:'Добро пожаловать на {0}! Все сообщения идут через сайт. Никогда не переводи деньги заранее и сначала встречайся в людном месте.',plz_ph:'Индекс или город',plz_none:'Ничего не найдено',s_ok:'Твоё объявление проверено, его уже видно.',s_hidden:'Твоё объявление скрыто после нескольких жалоб и проверяется.',no_sys:'Системных сообщений нет.',
@@ -1152,16 +1159,53 @@ function loadChatList(){
   });
 }
 var SYSNEW={};
+/* Loeschen in der Liste: Papierkorb oder nach links wischen */
+function urn(k,id){return '<button class="urn" aria-label="'+esc(t('sw_del'))+'" onclick="event.stopPropagation();delRow(\''+k+'\','+id+',true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>'}
+function swRow(h,k,id){return '<div class="ciw"><button class="sdel" onclick="delRow(\''+k+'\','+id+',false)">'+esc(t('sw_del'))+'</button>'+h+'</div>'}
+function delRow(k,id,ask){
+  if(k==='t'){var x=THR.filter(function(y){return y.id===id})[0];if(!confirm(t(x&&x.gone?'sw_q':'del_confirm')))return swClose()}
+  else if(ask&&!confirm(t('sw_qs')))return swClose();
+  api(k==='t'?'thread_delete':'sys_delete',k==='t'?{thread:id}:{id:id}).then(function(r){
+    if(!r.ok){toast(r.error);return}
+    if(k==='t')THR=THR.filter(function(y){return y.id!==id});else SYS=SYS.filter(function(y){return y.id!==id});
+    SW=null;renderChatList();toast(t(k==='t'?'chat_deleted':'sw_done'));pollBadge();
+  });
+}
+var SW=null;
+function swSet(w,x){w.classList.toggle('sw',x<0);w.querySelector('.ci').style.transform=x<0?'translateX('+x+'px)':''}
+function swClose(){Array.prototype.forEach.call(document.querySelectorAll('#chatlist .ciw.sw'),function(w){swSet(w,0)})}
+(function(){
+  var L=$('chatlist'),g=null,eat=0;
+  L.addEventListener('pointerdown',function(e){
+    g=null;var w=e.target.closest('.ciw');if(!w||e.button>0)return;
+    var c=w.querySelector('.ci'),o=w.classList.contains('sw');
+    Array.prototype.forEach.call(L.querySelectorAll('.ciw.sw'),function(z){if(z!==w)swSet(z,0)});
+    g={w:w,c:c,x:e.clientX,y:e.clientY,b:o?-96:0,o:o,on:false,id:e.pointerId,r:!!e.target.closest('.sdel')};
+  });
+  L.addEventListener('pointermove',function(e){
+    if(!g||e.pointerId!==g.id)return;var dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.on){if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy))return;g.on=true;SW=1;g.c.classList.add('mv');try{g.c.setPointerCapture(g.id)}catch(_){}}
+    g.d=Math.max(-130,Math.min(0,g.b+dx));swSet(g.w,g.d);
+  });
+  function up(e){
+    if(!g||e.pointerId!==g.id)return;var z=g;g=null;z.c.classList.remove('mv');SW=null;
+    if(z.on){eat=Date.now();swSet(z.w,(z.o?z.d<-70:z.d<-40)?-96:0)}
+    else if(z.o&&!z.r&&e.type==='pointerup'){eat=Date.now();swSet(z.w,0)}
+  }
+  L.addEventListener('pointerup',up);L.addEventListener('pointercancel',up);
+  L.addEventListener('click',function(e){if(Date.now()-eat<90){e.stopPropagation();e.preventDefault()}},true);
+})();
 function sysRow(s){
   var txt=s.code==='welcome'?t('s_welcome',SITE):s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_fix'?t('s_fix',s.txt||''):s.code==='ad_del'?t('s_del',s.txt||'–'):'';if(!txt)return '';
   var mine=s.ref&&(ME.ads||[]).some(function(a){return a.id===s.ref});
-  return '<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+'</div></div></div>';
+  return swRow('<div class="ci"'+(mine?' onclick="openAd('+s.ref+')"':' style="cursor:default"')+'><div class="av sysav">i</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div>'+(s.title?'<div class="ttl">'+esc(s.title)+'</div>':'')+'<div class="l2"><div class="pv'+(s.fresh?' unr':'')+'" style="white-space:normal">'+esc(txt)+'</div>'+'</div></div>'+urn('s',s.id)+'</div>','s',s.id);
 }
 function threadRow(x){
     var pv=x.gone?t('gone'):((x.mine_last?t('you'):'')+(x.photo&&!x.last?'📷 '+t('photo_l'):x.last));
-    return '<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+nickCol(x.nick)+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div></div>';
+    return swRow('<div class="ci" onclick="openThread('+x.id+')"><div class="av" style="background:'+nickCol(x.nick)+'">'+esc(x.nick.charAt(0).toUpperCase())+'</div><div class="meta" style="flex:1"><div class="l1"><b>'+esc(x.nick)+'</b><span class="dt">'+esc(fmtDate(x.t))+'</span></div><div class="ttl">'+esc(x.title)+'</div><div class="l2"><div class="pv'+(x.gone?' gone':'')+(x.unread?' unr':'')+'">'+esc(pv)+'</div>'+(x.unread?'<span class="bdg on">'+x.unread+'</span>':'')+'</div></div>'+urn('t',x.id)+'</div>','t',x.id);
 }
 function renderChatList(){
+  if(SW)return;   /* gerade wird gewischt */
   var tabs=[['all','ct_all'],['buyer','ct_buyer'],['seller','ct_seller']];
   var un={all:0,buyer:0,seller:0};if(!(CT in un))CT='all';
   THR.forEach(function(x){un[x.role]+=x.unread;un.all+=x.unread});

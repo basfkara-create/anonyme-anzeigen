@@ -18,6 +18,7 @@ try {
     case 'thread':  act_thread();
     case 'thread_delete': need_post(); act_thread_delete();
     case 'sys_seen': need_post(); act_sys_seen();
+    case 'sys_delete': need_post(); act_sys_delete();
     case 'img':     act_img();
     case 'adimg':   act_adimg();
     case 'report':  need_post(); act_report();
@@ -427,6 +428,9 @@ function act_thread_delete(): void {
     }
   }
   out(['ok'=>true]);
+}
+function act_sys_delete(): void {
+  $u = need_user(); q('DELETE FROM sysmsg WHERE id=? AND user_id=?', [(int)(body()['id'] ?? 0), $u['id']]); out(['ok'=>true]);
 }
 function act_sys_seen(): void {
   $u = need_user(); q('UPDATE sysmsg SET seen=1 WHERE user_id=?', [$u['id']]); out(['ok'=>true]);
