@@ -766,7 +766,7 @@ function isPeople(c){return c===ADULT||c===WALK}
 function openPost(){
   api('me').then(function(r){
     if(r.ok){ME=r;adult=!!r.adult}
-    draft={cat:(tab&&tab!==ADULT)?tab:'Waren',kind:'biete',g:'',want:'',year:'',text:'',city:$('region').value,days:1,reply:'site',nick:randNick(),tags:[]};
+    draft={cat:(tab&&tab!==ADULT)?tab:'Waren',kind:'biete',g:'',want:'',year:'',text:'',city:$('region').value,days:ME.status==='verified'?7:1,reply:ME.status==='verified'?'mail':'site',nick:randNick(),tags:[]};
     if(tab===ADULT)draft.cat=ADULT;
     step=1;renderPost();openO('o-post');
   });
