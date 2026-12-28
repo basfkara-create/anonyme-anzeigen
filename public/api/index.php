@@ -32,7 +32,8 @@ try {
   error_log('board api: '.$e->getMessage());
   fail(cfg('debug', false) ? $e->getMessage() : 'Serverfehler', 500);
 }
-function purge_safe(): void { try { purge(); } catch (Throwable $e) {} }
+function purge_safe(): void { try { purge(); } catch (Throwable $e) {} try { admin_flush(); } catch (Throwable $e) {} }
+function ping_safe(): void { try { admin_ping(); } catch (Throwable $e) { error_log('admin mail: '.$e->getMessage()); } }
 
 function act_cities(): void {
   $c = [];
@@ -48,7 +49,7 @@ function act_adult(): void {
 /* ---------- Liste, Suche, automatischer Umkreis ---------- */
 function act_list(): void {
   $u = user(false);
-  $city = (string)($_GET['city'] ?? 'Berlin'); if (!isset(CITIES[$city])) $city = 'Berlin';
+  $city = (string)($_GET['city'] ?? 'Berlin'); if (!loc($city)) $city = 'Berlin';
   $rawR = (string)($_GET['radius'] ?? 'auto');
   $cat = (string)($_GET['cat'] ?? '');
   $kind = (string)($_GET['kind'] ?? '');
@@ -166,7 +167,7 @@ function act_post(): void {
     if ($tl) $tags = ','.implode(',', $tl).',';
     $kind = 'biete';
   }
-  $city = (string)($b['city'] ?? ''); if (!isset(CITIES[$city])) fail('Bitte eine Stadt wählen.');
+  $city = (string)($b['city'] ?? ''); if (!loc($city)) fail('Bitte PLZ oder Ort eingeben und aus der Liste wählen.');
   $text = clean((string)($b['text'] ?? ''), 600);
   if ($m = bad_text($text, $cat)) fail($m);
   $nick = clean((string)($b['nick'] ?? ''), 20);
@@ -187,7 +188,7 @@ function act_post(): void {
       [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$old['id']]);
     if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$old['id']]); else q('DELETE FROM adphotos WHERE ad_id=?', [$old['id']]);
     save_photos((int)$old['id'], $proc, count($keep));
-    if ($pending) q("UPDATE ads SET status='hidden' WHERE id=?", [$old['id']]);
+    if ($pending) { q("UPDATE ads SET status='hidden' WHERE id=?", [$old['id']]); ping_safe(); }
     out(['ok'=>true,'id'=>(int)$old['id'],'pending'=>(bool)$pending]);
   }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
@@ -195,7 +196,7 @@ function act_post(): void {
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
   q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags,sub) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)',
     [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub]);
-  $newId = lastid(); save_photos($newId, $proc, 0);
+  $newId = lastid(); save_photos($newId, $proc, 0); if ($pending) ping_safe();
   out(['ok'=>true,'id'=>$newId,'pending'=>(bool)$pending]);
 }
 
@@ -391,6 +392,7 @@ function act_report(): void {
     q("UPDATE ads SET status='hidden' WHERE id=?", [$id]); $hidden = true;
     q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$ad['user_id'], 'ad_hidden', $id, time()]);
   }
+  ping_safe();
   out(['ok'=>true,'hidden'=>$hidden]);
 }
 

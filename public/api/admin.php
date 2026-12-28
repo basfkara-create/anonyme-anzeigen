@@ -21,7 +21,7 @@ $act = $_POST['do'] ?? '';
 if ($act) {
   $id = (int)($_POST['id'] ?? 0);
   if ($act === 'hide') q("UPDATE ads SET status='hidden' WHERE id=?", [$id]);
-  if ($act === 'restore') { q("UPDATE ads SET status='ok' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
+  if ($act === 'restore') { $was = q('SELECT user_id, status FROM ads WHERE id=?', [$id])->fetch(); if ($was && $was['status'] === 'hidden') q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$was['user_id'], 'ad_ok', $id, time()]); q("UPDATE ads SET status='ok' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
   if ($act === 'delphoto') q('DELETE FROM adphotos WHERE id=?', [(int)($_POST['pid'] ?? 0)]);
   if ($act === 'delete') { q('DELETE FROM adphotos WHERE ad_id=?', [$id]); q("UPDATE ads SET status='del' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
   if ($act === 'ban') {

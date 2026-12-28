@@ -159,10 +159,20 @@ function rate(string $act, int $max, int $win): void {
 }
 
 /* ---------- Hilfen ---------- */
+/** Ort aufloesen: grosse Stadt ("Berlin") oder "PLZ Ort" ("32805 Horn-Bad Meinberg"). Gibt [lat,lng] oder null. */
+function loc(string $s): ?array {
+  static $plz = null, $c = [];
+  if (isset(CITIES[$s])) return CITIES[$s];
+  if (array_key_exists($s, $c)) return $c[$s];
+  if (!preg_match('/^(\d{5}) (.+)$/u', $s, $m)) return $c[$s] = null;
+  $plz ??= require __DIR__.'/plz.php';
+  $e = $plz[$m[1]] ?? null;
+  return $c[$s] = ($e && in_array($m[2], array_slice($e, 2), true)) ? [$e[0], $e[1]] : null;
+}
 function dist_km(string $a, string $b): int {
-  if (!isset(CITIES[$a], CITIES[$b])) return 9999;
+  $la = loc($a); $lb = loc($b); if (!$la || !$lb) return 9999;
   if ($a === $b) return 0;
-  [$la1,$lo1] = CITIES[$a]; [$la2,$lo2] = CITIES[$b];
+  [$la1,$lo1] = $la; [$la2,$lo2] = $lb;
   $r = 6371; $p1 = deg2rad($la1); $p2 = deg2rad($la2);
   $dl = deg2rad($la2-$la1); $dn = deg2rad($lo2-$lo1);
   $h = sin($dl/2)**2 + cos($p1)*cos($p2)*sin($dn/2)**2;
@@ -307,6 +317,21 @@ function photo_process(string $b64): string {
   return $out;
 }
 
+/* Betreiber per E-Mail informieren: sofort, danach hoechstens alle 10 Minuten eine Sammelmail */
+function admin_ping(): void { q("DELETE FROM meta WHERE k='apend'"); q("INSERT INTO meta (k,v) VALUES ('apend','1')"); admin_flush(); }
+function admin_flush(): void {
+  if (!q("SELECT 1 FROM meta WHERE k='apend'")->fetch()) return;
+  $last = (int)(q("SELECT v FROM meta WHERE k='amail'")->fetchColumn() ?: 0);
+  if ($last > time() - 600) return;
+  if (q("DELETE FROM meta WHERE k='apend'")->rowCount() < 1) return;   // ein anderer Aufruf schickt schon
+  q("DELETE FROM meta WHERE k='amail'"); q("INSERT INTO meta (k,v) VALUES ('amail',?)", [(string)time()]);
+  $w = q("SELECT a.*, (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) AS np, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS nr FROM ads a WHERE a.status='hidden' OR (a.status='ok' AND a.id IN (SELECT ad_id FROM reports WHERE status='open')) ORDER BY a.id DESC LIMIT 100")->fetchAll();
+  if (!$w) return;
+  $t = count($w)." Anzeige(n) warten auf dich:\n\n";
+  foreach (array_slice($w, 0, 15) as $a) $t .= '- '.$a['nick'].' ('.$a['cat'].', '.$a['city'].', '.(int)$a['np'].' Fotos'.((int)$a['nr'] ? ', '.(int)$a['nr'].'x GEMELDET' : '').'): '.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 80)."\n";
+  $t .= "\nPrüfen: ".rtrim((string)cfg('site_url'), '/')."/api/admin.php\n";
+  send_mail((string)cfg('admin_mail', 'kaischwarzkopf@gmail.com'), count($w).' zu prüfen auf '.cfg('site_name').' ('.date('H:i').')', $t);
+}
 function purge(): void {
   ensure_adphotos();
   $now = time();

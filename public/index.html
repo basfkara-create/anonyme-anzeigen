@@ -17,6 +17,7 @@ header{position:relative;z-index:5;background:var(--bg);padding:10px 14px 6px;bo
 .row2{display:flex;gap:6px;margin-top:8px;align-items:center}
 select,button,input,textarea{font:inherit}
 .sel{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 8px;font-size:13px;color:var(--ink);max-width:100%}
+.plw{position:relative;flex:1;min-width:0}.plw .sel{width:100%;padding:8px 12px}.pls{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:30;max-height:260px;overflow:auto}.pls button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 12px;font-size:15px;color:var(--ink);cursor:pointer}.pls span{pointer-events:none;display:block;padding:11px 12px;font-size:14px;color:var(--mute)}
 .sel.flex{flex:1;min-width:0}
 .locb{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--acc)}
 .locb svg{width:18px;height:18px}
@@ -177,7 +178,7 @@ textarea.in{min-height:96px;resize:vertical}
     </div>
     <div class="row2">
       <button class="locb" id="locb" aria-label="Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
-      <select class="sel flex" id="region" aria-label="Region"></select>
+      <div class="plw"><input class="sel" id="regq" autocomplete="off" enterkeyhint="done" maxlength="40"><input type="hidden" id="region"></div>
       <select class="sel" id="radius" aria-label="Umkreis"></select>
     </div>
     <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" autocomplete="off" maxlength="60"><button class="x" id="qx" aria-label="x">×</button></div>
@@ -286,7 +287,7 @@ textarea.in{min-height:96px;resize:vertical}
 var T={
 de:{
 feed:'Anzeigen',chat:'Chat',me:'Profil',post_aria:'Anzeige aufgeben',search:'Suchen, z. B. Umzug',
-loc_title:'Meinen Standort verwenden',loc_done:'Nächste Stadt: {0}. Dein Standort bleibt auf deinem Gerät.',loc_fail:'Standort nicht verfügbar. Bitte wähle eine Stadt.',
+loc_title:'Meinen Standort verwenden',loc_done:'Dein Ort: {0}. Dein Standort bleibt auf deinem Gerät.',loc_fail:'Standort nicht verfügbar. Bitte wähle eine Stadt.',
 auto:'Auto',allde:'ganz DE',
 c_all:'Alle',c_Waren:'Waren',c_Dienste:'Dienste',c_walk:'Spaziergang & Treffen',c_adult:'Kennenlernen 18+',
 k_all:'Alle',k_biete:'Biete',k_suche:'Suche',
@@ -313,7 +314,7 @@ p_what:'Was möchtest du aufgeben?',p_lead:'Kein Konto nötig. Du zeigst nur, wa
 p_iam:'Ich bin',p_seek:'Ich suche',p_nick:'Dein Spitzname',p_year:'Geburtsjahr',p_year_note:'Auf der Anzeige erscheint nur dein Alter, kein genaues Datum.',
 p_tags:'Worum geht es? (bis zu 4)',p_fin:'Finanzielles Interesse',p_fin_n:'Ohne finanzielles Interesse',p_fin_y:'Mit finanziellem Interesse',
 p_fin_note:'So wissen alle vorher, worum es geht. Wer nach dem Treffen Geld verlangt, obwohl „ohne“ gewählt war, wird gemeldet und gesperrt.',
-p_text_t:'Dein Text',p_text_l:'Schreibe kurz und klar. Keine Telefonnummern, keine Links, keine Adressen mit @ im Text.',p_text:'Text',p_region:'Region',
+p_text_t:'Dein Text',p_text_l:'Schreibe kurz und klar. Keine Telefonnummern, keine Links, keine Adressen mit @ im Text.',p_text:'Text',p_region:'PLZ oder Ort',
 p_reply_t:'Wie möchtest du Antworten bekommen?',p_reply_l:'Du entscheidest. Niemand sieht deine Daten, alle Antworten laufen über die Seite.',
 p_site_t:'Nur hier auf der Seite',p_site_pro:'+ Völlig anonym, keine Daten nötig.',p_site_con:'− Nur in diesem Browser. Wenn du ihn leerst, sind Anzeige und Antworten weg. Wir können dich nicht benachrichtigen.',p_site_lim:'Anzeige läuft höchstens 3 Tage, bis zu 20 Anzeigen pro Tag.',
 p_mail_t:'Per E-Mail',p_mail_pro:'+ Du bekommst eine Nachricht bei jeder Antwort. Deine Adresse sieht niemand.',p_mail_con:'− Du bestätigst einmal einen Code.',p_mail_lim:'Bis 30 Tage, bis zu 50 Anzeigen pro Tag, „Verifiziert“.',
@@ -331,7 +332,7 @@ msg_ph:'Nachricht schreiben',send:'Senden',show_photo:'Foto anzeigen',photo_gone
 del_confirm:'Chat für dich löschen? Der Kontakt sieht dann, dass du ihn gelöscht hast.',chat_deleted:'Chat gelöscht',gone_banner:'Der Kontakt hat den Chat gelöscht. Du kannst nichts mehr schreiben.',
 warn_contacts:'Achtung: Wenn du Kontaktdaten tauschst, verlässt du die Seite. Wir können dann bei Problemen nichts nachweisen.',tip:'Tipp: Bleib im Chat hier. Nur so können wir bei einer Beschwerde helfen.',
 photo_rule:'Keine Nacktbilder und keine pornografischen Fotos. Solche Fotos werden gelöscht und das Konto wird gesperrt. Foto trotzdem senden?',photo_sending:'Foto wird verkleinert …',photo_fail:'Foto konnte nicht geladen werden',
-s_welcome:'Willkommen bei {0}! Alle Nachrichten laufen über die Seite. Überweise nie Geld im Voraus und triff dich zuerst an einem öffentlichen Ort.',s_hidden:'Deine Anzeige wurde nach mehreren Meldungen versteckt und wird geprüft.',no_sys:'Keine Systemnachrichten.',
+s_welcome:'Willkommen bei {0}! Alle Nachrichten laufen über die Seite. Überweise nie Geld im Voraus und triff dich zuerst an einem öffentlichen Ort.',plz_ph:'PLZ oder Ort',plz_none:'Nichts gefunden',s_ok:'Deine Anzeige wurde geprüft und ist jetzt sichtbar.',s_hidden:'Deine Anzeige wurde nach mehreren Meldungen versteckt und wird geprüft.',no_sys:'Keine Systemnachrichten.',
 r_t:'Anzeige melden',r_l:'Wir bekommen nur die Nachrichten, die du hier mitschickst. Wir lesen sonst keine privaten Chats.',r_ev:'Meine Unterhaltung mit dieser Person als Beleg mitsenden (mit Fotos)',r_btn:'Melden',
 r_thx_h:'Danke. Die Anzeige wird jetzt geprüft.',r_thx:'Danke. Nach 3 Meldungen von verschiedenen Personen wird die Anzeige versteckt und geprüft.',
 r0:'Nach dem Treffen oder vorab wurde Geld verlangt',r1:'Betrug oder Fake-Anzeige',r2:'Minderjährige Person',r3:'Fremde oder gestohlene Fotos / Daten',r4:'Beleidigung, Drohung, Belästigung',r5:'Sonstiges',
@@ -350,7 +351,7 @@ e_city:'Bitte eine Stadt wählen.',e_cat:'Kategorie fehlt.',e_consent:'Bitte bes
 },
 uk:{
 feed:'Оголошення',chat:'Чат',me:'Профіль',post_aria:'Подати оголошення',search:'Пошук, напр. переїзд',
-loc_title:'Використати моє місцезнаходження',loc_done:'Найближче місто: {0}. Твоя локація залишається на твоєму пристрої.',loc_fail:'Місцезнаходження недоступне. Обери місто.',
+loc_title:'Використати моє місцезнаходження',loc_done:'Твоє місце: {0}. Твоя локація залишається на твоєму пристрої.',loc_fail:'Місцезнаходження недоступне. Обери місто.',
 auto:'Авто',allde:'уся Німеччина',
 c_all:'Усі',c_Waren:'Товари',c_Dienste:'Послуги',c_walk:'Прогулянки й зустрічі',c_adult:'Знайомства 18+',
 k_all:'Усі',k_biete:'Пропоную',k_suche:'Шукаю',
@@ -377,7 +378,7 @@ p_what:'Що хочеш подати?',p_lead:'Обліковий запис н�
 p_iam:'Я',p_seek:'Я шукаю',p_nick:'Твій нік',p_year:'Рік народження',p_year_note:'В оголошенні буде лише твій вік, без точної дати.',
 p_tags:'Про що йдеться? (до 4)',p_fin:'Фінансовий інтерес',p_fin_n:'Без фінансового інтересу',p_fin_y:'З фінансовим інтересом',
 p_fin_note:'Так усі наперед знають, про що йдеться. Хто просить гроші після зустрічі, хоча обрано «без», на того скаржаться й блокують.',
-p_text_t:'Твій текст',p_text_l:'Пиши коротко й чітко. Без номерів телефону, посилань і адрес із @ у тексті.',p_text:'Текст',p_region:'Регіон',
+p_text_t:'Твій текст',p_text_l:'Пиши коротко й чітко. Без номерів телефону, посилань і адрес із @ у тексті.',p_text:'Текст',p_region:'Індекс або місто',
 p_reply_t:'Як ти хочеш отримувати відповіді?',p_reply_l:'Вирішуєш ти. Твоїх даних ніхто не бачить, усі відповіді йдуть через сайт.',
 p_site_t:'Лише тут, на сайті',p_site_pro:'+ Цілком анонімно, жодних даних не потрібно.',p_site_con:'− Лише в цьому браузері. Якщо очистити його, оголошення й відповіді зникнуть. Сповістити тебе ми не зможемо.',p_site_lim:'Оголошення діє щонайбільше 3 дні, до 20 оголошень на день.',
 p_mail_t:'Через e-mail',p_mail_pro:'+ Ти отримуєш повідомлення про кожну відповідь. Твоєї адреси ніхто не бачить.',p_mail_con:'− Один раз потрібно підтвердити код.',p_mail_lim:'До 30 днів, до 50 оголошень на день, «Верифіковано».',
@@ -395,7 +396,7 @@ msg_ph:'Напиши повідомлення',send:'Надіслати',show_ph
 del_confirm:'Видалити чат для себе? Контакт побачить, що ти його видалив(ла).',chat_deleted:'Чат видалено',gone_banner:'Контакт видалив чат. Писати більше не можна.',
 warn_contacts:'Увага: якщо обмінюєшся контактами, ти залишаєш сайт. Тоді ми не зможемо нічого довести у разі проблем.',tip:'Порада: залишайся в чаті тут. Лише так ми можемо допомогти зі скаргою.',
 photo_rule:'Жодних оголених та порнографічних фото. Такі фото видаляються, а акаунт блокується. Все одно надіслати фото?',photo_sending:'Фото зменшується …',photo_fail:'Не вдалося завантажити фото',
-s_welcome:'Ласкаво просимо на {0}! Усі повідомлення йдуть через сайт. Ніколи не переказуй гроші наперед і спершу зустрічайся в публічному місці.',s_hidden:'Твоє оголошення приховано після кількох скарг, воно перевіряється.',no_sys:'Системних повідомлень немає.',
+s_welcome:'Ласкаво просимо на {0}! Усі повідомлення йдуть через сайт. Ніколи не переказуй гроші наперед і спершу зустрічайся в публічному місці.',plz_ph:'Індекс або місто',plz_none:'Нічого не знайдено',s_ok:'Твоє оголошення перевірено, його вже видно.',s_hidden:'Твоє оголошення приховано після кількох скарг, воно перевіряється.',no_sys:'Системних повідомлень немає.',
 r_t:'Поскаржитись на оголошення',r_l:'Ми отримуємо лише повідомлення, які ти надішлеш тут. Інші приватні чати ми не читаємо.',r_ev:'Додати мою розмову з цією особою як доказ (разом із фото)',r_btn:'Поскаржитись',
 r_thx_h:'Дякуємо. Оголошення тепер перевіряється.',r_thx:'Дякуємо. Після 3 скарг від різних людей оголошення буде приховано й перевірено.',
 r0:'Просили гроші до або після зустрічі',r1:'Шахрайство або фейкове оголошення',r2:'Неповнолітня особа',r3:'Чужі або вкрадені фото / дані',r4:'Образи, погрози, переслідування',r5:'Інше',
@@ -414,7 +415,7 @@ e_city:'Обери місто.',e_cat:'Не вказано категорію.',
 },
 ru:{
 feed:'Объявления',chat:'Чат',me:'Профиль',post_aria:'Подать объявление',search:'Поиск, напр. переезд',
-loc_title:'Использовать моё местоположение',loc_done:'Ближайший город: {0}. Твоя геопозиция остаётся на твоём устройстве.',loc_fail:'Местоположение недоступно. Выбери город.',
+loc_title:'Использовать моё местоположение',loc_done:'Твоё место: {0}. Твоя геопозиция остаётся на твоём устройстве.',loc_fail:'Местоположение недоступно. Выбери город.',
 auto:'Авто',allde:'вся Германия',
 c_all:'Все',c_Waren:'Товары',c_Dienste:'Услуги',c_walk:'Прогулки и встречи',c_adult:'Знакомства 18+',
 k_all:'Все',k_biete:'Предлагаю',k_suche:'Ищу',
@@ -441,7 +442,7 @@ p_what:'Что хочешь подать?',p_lead:'Аккаунт не нуже�
 p_iam:'Я',p_seek:'Я ищу',p_nick:'Твой ник',p_year:'Год рождения',p_year_note:'В объявлении будет только твой возраст, без точной даты.',
 p_tags:'О чём речь? (до 4)',p_fin:'Финансовый интерес',p_fin_n:'Без финансового интереса',p_fin_y:'С финансовым интересом',
 p_fin_note:'Так все заранее знают, о чём речь. Кто просит деньги после встречи, хотя выбрано «без», на того жалуются и блокируют.',
-p_text_t:'Твой текст',p_text_l:'Пиши коротко и ясно. Без номеров телефона, ссылок и адресов с @ в тексте.',p_text:'Текст',p_region:'Регион',
+p_text_t:'Твой текст',p_text_l:'Пиши коротко и ясно. Без номеров телефона, ссылок и адресов с @ в тексте.',p_text:'Текст',p_region:'Индекс или город',
 p_reply_t:'Как ты хочешь получать ответы?',p_reply_l:'Решаешь ты. Твоих данных никто не видит, все ответы идут через сайт.',
 p_site_t:'Только здесь, на сайте',p_site_pro:'+ Полностью анонимно, никаких данных не нужно.',p_site_con:'− Только в этом браузере. Если очистить его, объявление и ответы пропадут. Уведомить тебя мы не сможем.',p_site_lim:'Объявление действует максимум 3 дня, до 20 объявлений в день.',
 p_mail_t:'По e-mail',p_mail_pro:'+ Ты получаешь сообщение о каждом ответе. Твой адрес никто не видит.',p_mail_con:'− Один раз нужно подтвердить код.',p_mail_lim:'До 30 дней, до 50 объявлений в день, «Верифицирован».',
@@ -459,7 +460,7 @@ msg_ph:'Напиши сообщение',send:'Отправить',show_photo:'�
 del_confirm:'Удалить чат для себя? Собеседник увидит, что ты его удалил(а).',chat_deleted:'Чат удалён',gone_banner:'Собеседник удалил чат. Писать больше нельзя.',
 warn_contacts:'Внимание: если обмениваешься контактами, ты покидаешь сайт. Тогда мы ничего не сможем доказать при проблемах.',tip:'Совет: оставайся в чате здесь. Только так мы можем помочь с жалобой.',
 photo_rule:'Никаких обнажённых и порнографических фото. Такие фото удаляются, а аккаунт блокируется. Всё равно отправить фото?',photo_sending:'Фото уменьшается …',photo_fail:'Не удалось загрузить фото',
-s_welcome:'Добро пожаловать на {0}! Все сообщения идут через сайт. Никогда не переводи деньги заранее и сначала встречайся в людном месте.',s_hidden:'Твоё объявление скрыто после нескольких жалоб и проверяется.',no_sys:'Системных сообщений нет.',
+s_welcome:'Добро пожаловать на {0}! Все сообщения идут через сайт. Никогда не переводи деньги заранее и сначала встречайся в людном месте.',plz_ph:'Индекс или город',plz_none:'Ничего не найдено',s_ok:'Твоё объявление проверено, его уже видно.',s_hidden:'Твоё объявление скрыто после нескольких жалоб и проверяется.',no_sys:'Системных сообщений нет.',
 r_t:'Пожаловаться на объявление',r_l:'Мы получаем только те сообщения, которые ты отправишь здесь. Другие личные чаты мы не читаем.',r_ev:'Приложить мою переписку с этим человеком как доказательство (с фото)',r_btn:'Пожаловаться',
 r_thx_h:'Спасибо. Объявление теперь проверяется.',r_thx:'Спасибо. После 3 жалоб от разных людей объявление будет скрыто и проверено.',
 r0:'Просили деньги до или после встречи',r1:'Мошенничество или фейковое объявление',r2:'Несовершеннолетний человек',r3:'Чужие или украденные фото / данные',r4:'Оскорбления, угрозы, преследование',r5:'Другое',
@@ -552,10 +553,61 @@ function renderRadius(){
   var cur=$('radius').value||store('radius')||'auto',o=[['auto',t('auto')],['10','10 km'],['30','30 km'],['50','50 km'],['100','100 km'],['300','300 km'],['1000',t('allde')]];
   $('radius').innerHTML=o.map(function(x){return '<option value="'+x[0]+'">'+esc(x[1])+'</option>'}).join('');$('radius').value=cur;
 }
+/* ---------- Ort: PLZ oder Name eintippen (Liste liegt auf dem Geraet) ---------- */
+var PLZ=null,PLZW=null;
+function pn(s){return String(s).toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/ae/g,'a').replace(/oe/g,'o').replace(/ue/g,'u').replace(/[^a-z0-9]+/g,' ').trim()}
+function loadPlz(){
+  if(PLZW)return PLZW;
+  PLZW=fetch('plz.json').then(function(r){return r.json()}).then(function(j){
+    PLZ=[];Object.keys(j).forEach(function(k){for(var i=2;i<j[k].length;i++)PLZ.push({p:k,n:j[k][i],k:pn(j[k][i]),la:j[k][0],lo:j[k][1],m:i===2})});
+  }).catch(function(){PLZW=null});
+  return PLZW;
+}
+function plzFind(q){
+  q=String(q).trim();var m=q.match(/^\d{1,5}/),r=[];if(!PLZ||!q)return r;
+  if(m){
+    var rest=pn(q.slice(m[0].length));
+    PLZ.forEach(function(e){if(e.p.indexOf(m[0])===0&&(m[0].length>3||e.m)&&(!rest||e.k.indexOf(rest)>=0))r.push(e.p+' '+e.n)});
+    return r.slice(0,m[0].length===5?12:8);
+  }
+  var k=pn(q);if(k.length<2)return r;
+  CITIES.forEach(function(c){if(pn(c.n).indexOf(k)===0)r.push(c.n)});
+  var hit=[],num={};
+  PLZ.forEach(function(e){num[e.k]=(num[e.k]||0)+1;var s=e.k===k?0:e.k.indexOf(k)===0?1:e.k.indexOf(' '+k)>=0?2:9;if(s<9)hit.push([s,e])});
+  hit.sort(function(a,b){return a[0]-b[0]||num[b[1].k]-num[a[1].k]||a[1].n.length-b[1].n.length||(a[1].p<b[1].p?-1:1)});
+  var seen=[];
+  hit.some(function(h){var e=h[1];
+    if(CITIES.some(function(c){return c.n===e.n&&Math.abs(c.la0-e.la)<.5&&Math.abs(c.lo0-e.lo)<.7}))return false;
+    if(seen.some(function(x){return x.k===e.k&&Math.abs(x.la-e.la)<.25&&Math.abs(x.lo-e.lo)<.35}))return false;
+    seen.push(e);r.push(e.p+' '+e.n);return r.length>=10});
+  return r.slice(0,10);
+}
+function placeInput(inp,cur,set){
+  var box=document.createElement('div');box.className='pls';inp.parentNode.appendChild(box);
+  var last=cur;inp.value=cur||'';
+  function hide(){box.style.display='none'}
+  function pick(v){last=v;inp.value=v;hide();set(v)}
+  function show(){
+    var q=inp.value,l=plzFind(q);
+    if(/^\d{5}$/.test(q.trim())&&l.length&&l.every(function(x){return x.indexOf(l[0])===0})){pick(l[0]);inp.blur();return}
+    if(!q.trim()||(q===last)){hide();return}
+    box.innerHTML=l.length?l.map(function(x){return '<button type="button">'+esc(x)+'</button>'}).join(''):'<span>'+esc(t(!PLZ?'loading':'plz_none'))+'</span>';
+    Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){b.onclick=function(){pick(b.textContent)}});
+    box.style.display='block';
+  }
+  inp.addEventListener('focus',function(){loadPlz();inp.value=''});
+  inp.addEventListener('input',function(){var p=loadPlz();show();if(!PLZ&&p)p.then(function(){if(document.activeElement===inp)show()})});
+  inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var b=box.querySelector('button');if(b&&box.style.display==='block')pick(b.textContent);inp.blur()}});
+  inp.addEventListener('blur',function(){setTimeout(function(){hide();inp.value=last},220)});
+  return function(v){last=v;inp.value=v};
+}
+var regShow=null;
+function setRegion(v){$('region').value=v;if(regShow)regShow(v)}
 function renderRegion(){
   var cur=$('region').value||store('city')||'Berlin';
-  $('region').innerHTML=CITIES.map(function(c){return '<option>'+esc(c.n)+'</option>'}).join('');
-  if(CITIES.some(function(c){return c.n===cur}))$('region').value=cur;
+  $('regq').placeholder=t('plz_ph');$('regq').setAttribute('aria-label',t('plz_ph'));
+  if(!regShow)regShow=placeInput($('regq'),cur,function(v){$('region').value=v;loadList()});
+  setRegion(cur);
 }
 function renderTabs(){
   var all=[['',t('c_all')]].concat(CATS.map(function(c){return [c,t(CATKEY[c])]}));
@@ -609,9 +661,14 @@ function nearest(lat,lng){
 function useLocation(){
   if(!navigator.geolocation){toast(t('loc_fail'));return}
   navigator.geolocation.getCurrentPosition(function(p){
-    var c=nearest(p.coords.latitude,p.coords.longitude);
-    if(!c){toast(t('loc_fail'));return}
-    $('region').value=c.n;toast(t('loc_done',c.n));loadList();
+    var la=p.coords.latitude,lo=p.coords.longitude;
+    (loadPlz()||Promise.resolve()).then(function(){
+      var v=null,bd=1e9;
+      (PLZ||[]).forEach(function(e){if(!e.m)return;var dx=(e.la-la)*111,dy=(e.lo-lo)*111*Math.cos(la*Math.PI/180),d=dx*dx+dy*dy;if(d<bd){bd=d;v=e.p+' '+e.n}});
+      if(!v){var c=nearest(la,lo);v=c&&c.n}
+      if(!v){toast(t('loc_fail'));return}
+      setRegion(v);toast(t('loc_done',v));loadList();
+    });
   },function(){toast(t('loc_fail'))},{timeout:10000,maximumAge:600000});
 }
 
@@ -758,7 +815,7 @@ var SUBS={Waren:[["auto", "🚗", "Auto, Rad & Teile", "Авто, вело й з
 function subInfo(c,k){var r=null;(SUBS[c]||[]).forEach(function(x){if(x[0]===k)r=x});return r}
 function subName(x){return x[L==='uk'?3:L==='ru'?4:2]}
 function subOpts(c,cur,first){return '<option value="">'+esc(first)+'</option>'+(SUBS[c]||[]).map(function(x){return '<option value="'+x[0]+'"'+(cur===x[0]?' selected':'')+'>'+x[1]+' '+esc(subName(x))+'</option>'}).join('')}
-var KW={"Waren":{"auto":["autoteile","kfz","pkw"," auto "," autos "," golf ","mercedes"," bmw "," audi "," opel "," ford ","volkswagen"," vw ","renault","kangoo","skoda","toyota","reifen","felgen","winterrader","sommerrader","motorrad","roller","moped","anhanger","wohnwagen","wohnmobil","fahrrad","e-bike","ebike","auspuff","stossstange","dachbox","машин","авто ","автозапчаст","мерседес","шины","шини","резина","колес","диски","велосипед","скутер","мотоцикл","прицеп","запчаст"],"elek":["handy","smartphone","iphone","samsung","xiaomi","huawei","tablet","ipad","laptop","notebook","computer","monitor","fernseher"," tv ","kopfhorer","lautsprecher","kamera","drucker","playstation","xbox","nintendo","konsole","router","ladegerat","powerbank","smartwatch","grafikkarte","festplatte","verstarker","телефон","айфон","ноутбук","телевизор","телевізор","компьютер","комп’ютер","наушник","навушник","принтер","планшет","камера","монитор","приставка","колонк"],"moebel":["stuhl","stuhle","tisch","sofa","couch","schrank","regal","bett","matratze","kommode","sessel","lampe","teppich","kuche","kuhlschrank","waschmaschine","trockner","geschirr","spulmaschine","herd ","backofen","mikrowelle","staubsauger","kaffeemaschine","kaffeevollautomat","toaster","gefrierschrank","topfe","pfanne","vorhang","spiegel","mobel","gartenstuhl","gartentisch"," deko","стул","стол ","столик","диван","шкаф","шафа","кроват","ліжко","матрас","комод","кресл","крісл","ламп","ковер","килим","холодильник","стиральн","пральн","пылесос","пилосос","посуд","мебел","меблі","микроволнов","зеркал","дзеркал","полка"],"werk":["werkzeug","bohrmaschine","bohrhammer","akkuschrauber","sage ","kreissage","kettensage","schleifer","hammer","schrauben","rasenmaher","gartengerat","gartenschlauch","schubkarre","leiter ","hochdruckreiniger","kompressor","warmepumpe","heizung","heizkorper","solarmodul","photovoltaik","wechselrichter","schweissgerat","grill ","pflanzen","blumentopf","parkett","laminat","fliesen","holz ","инструмент","дрель","дриль","шуруповерт","пила ","молоток","газонокосилк","лестниц","сварк","паркет","ламинат","плитка","рассад"],"gesund":["defibrillator"," defi "," aed ","medizin","cpap","beatmung","lowenstein","coughassist","respironics","inhalator","inhaliergerat","blutdruck","rollstuhl","rollator","krucken","pflegebett","horgerat","brille","massagegerat","sauerstoff","treppenlift","дефибриллятор","дефібрилятор","медицин","ингалятор","інгалятор","давлени","тонометр","инвалидн","интвалідн","костыл","милиц","очки","слухов"],"mode":["kleidung"," kleid ","kleider","jacke","mantel","hose","jeans","schuhe","stiefel","sneaker","pullover"," hemd"," t-shirt","tasche","handtasche","rucksack","schmuck","ohrring","halskette","armband","armbanduhr"," uhr "," gurtel"," mutze","anzug ","одежд","одяг","платье","плаття","сукн","куртк","пальто","джинс","штаны","штани","обувь","взуття","ботин","сапог","чобот","кроссовк","сумк","рюкзак","украшени","прикрас","кольцо","часы ","годинник"],"baby":["kinderwagen","buggy","kindersitz","autositz","babyschale","babybett","kinderbett","babykleidung","kinderkleidung","windeln","spielzeug","puppe","kuscheltier","wickeltisch","hochstuhl","laufrad","schulranzen"," lego ","коляск","візок","автокресл","автокрісл","детск","дитяч","игрушк","іграшк","пеленал","подгузник","кукл"],"sport":["hantel","fitness","laufband","heimtrainer","crosstrainer","fussball","tennis","tischtennis"," ski ","skier","snowboard","schlittschuh","inliner","zelt","camping","schlafsack","angel ","angelrute","kajak","schlauchboot","boxsack","yogamatte","sauna","гантел","тренажер","мяч","лыжи","лижі","сноуборд","коньки","ковзани","палатк","намет","удочк","вудк","велотренажер","спорт"],"hobby":["buch ","bucher","roman ","comic","brettspiel","gesellschaftsspiel","puzzle","munzen","briefmarken","sammlung","sammler","schallplatte","vinyl"," dvd ","blu-ray","gitarre","klavier","keyboard","geige","schlagzeug","modellbau","modelleisenbahn","gemalde","antik","книг","роман ","настольн","настільн","монет","марки ","коллекц","колекц","пластинк","гитар","гітар","пианино","піаніно","картин","антиквар"],"tier":["hundebett","hundeleine","hundefutter","katzenbaum","katzenklo","katzenfutter","aquarium","terrarium","kafig","transportbox","tierbedarf","halsband","sattel ","вольер","аквариум","акваріум","когтеточк","клетк","поводок","корм для"],"gewerbe":["gastronomie","ladeneinrichtung","verkaufstheke","palette","restposten","gabelstapler","hubwagen","industrie","maschine ","gewerbe","lagerregal","registrierkasse","generator","notstrom","погрузчик","поддон","оборудован","обладнан","промышлен","станок","верстат","генератор"],"schenk":["zu verschenken","verschenke","geschenkt","kostenlos abzugeben","отдам даром","отдам бесплатно","даром ","віддам"]},"Dienste":{"umzug":["umzug","umzuge","transport","transporter","mobeltaxi","entrumpel","haushaltsauflosung","kurier","abholdienst","переезд","переїзд","перевоз","перевез","грузчик","вантажник","вывоз"],"handwerk":["renovier","streichen","tapezier","maler","fliesenleger","elektriker","klempner","handwerker","trockenbau","montage","montiere","aufbauen","mobelaufbau","bodenleger","reparatur ","repariere","ремонт","покрас","обои","электрик","електрик","сантехник","сантехнік","плиточник","сборк","маляр"],"kfz":["autoreparatur","auto reparatur","kfz-meister","kfz","reifenwechsel","olwechsel","bremsen wechsel","autoaufbereitung","fehlerspeicher","ремонт авто","ремонт машин","автомеханик","автомеханік","замена масла","шиномонтаж","диагностика авто"],"putzen":["putzen","putzhilfe","putzfrau","reinigung","reinigungskraft","fensterputz","haushaltshilfe","bugeln","уборк","уборщиц","прибиран","помощь по дому","мытье окон","глажк"],"garten":["gartenarbeit","gartenhilfe","gartner","rasen mahen","hecke","hecken","baumfall","baum fallen","laub ","winterdienst","schnee raumen","садовник","садівник","косить","покос","стрижка газон","работа в саду"],"pc":["computerhilfe","pc-hilfe","computer","laptop","webseite","website","homepage","programmier","handy reparatur","handyreparatur","displaytausch","datenrettung","wlan","компьютерн","комп’ютерн","сайт","программир","програмув","ремонт телефон","ремонт ноутбук"],"lernen":["nachhilfe","unterricht","sprachkurs","deutschkurs","lehrer","lehrerin","lernen","mathe","gitarrenunterricht","klavierunterricht","fahrstunden","coaching","репетитор","уроки","урок ","обучени","навчан","учител","вчител","немецк","німецьк","курсы","курси"],"pflege":["betreuung","babysitter","kinderbetreuung","seniorenbetreuung","pflege","begleitung","einkaufshilfe","einkaufen fur","gassi","hundesitter","tiersitter","alltagshilfe","няня","присмотр","догляд","уход за","сиделк","доглядальниц","выгул","вигул","сопровожд"],"amt":["ubersetz","dolmetsch","formular","antrag","antrage","behorde","jobcenter","steuererklarung","bewerbung","lebenslauf","перевод","переклад","переводчик","перекладач","анкет","документ","заявлени","заяв","резюме","налогов"],"event":["hochzeit","geburtstag"," dj ","musiker"," band ","fotograf","fotoshooting","videograf","catering","torte","kuchen backen","moderator","feier","partyzelt","свадьб","весілл","день рождени","фотограф","видеограф","відеограф","музыкант","диджей","торт","тамада","ведущ"]}};
+var KW={"Waren":{"auto":["autoteile","kfz","pkw"," auto "," autos "," golf ","mercedes"," bmw "," audi "," opel "," ford ","volkswagen"," vw ","renault","kangoo","skoda","toyota","reifen","felgen","winterrader","sommerrader","motorrad","roller","moped","anhanger","wohnwagen","wohnmobil","fahrrad","e-bike","ebike","auspuff","stossstange","dachbox","машин","авто ","автозапчаст","мерседес","шины","шини","резина","колес","диски","велосипед","скутер","мотоцикл","прицеп","запчаст"],"elek":["handy","smartphone","iphone","samsung","xiaomi","huawei","tablet","ipad","laptop","notebook","computer","monitor","fernseher"," tv ","kopfhorer","lautsprecher","kamera","drucker","playstation","xbox","nintendo","konsole","router","ladegerat","powerbank","smartwatch","grafikkarte","festplatte","verstarker","телефон","айфон","ноутбук","телевизор","телевізор","компьютер","комп’ютер","наушник","навушник","принтер","планшет","камера","монитор","приставка","колонк"],"moebel":["stuhl","stuhle","tisch","sofa","couch","schrank","regal","bett","matratze","kommode","sessel","lampe","teppich","kuche","kuhlschrank","waschmaschine","trockner","geschirr","spulmaschine","herd ","backofen","mikrowelle","staubsauger","kaffeemaschine","kaffeevollautomat","toaster","gefrierschrank","topfe","pfanne","vorhang","spiegel","mobel","gartenstuhl","gartentisch"," deko","стул","стол ","столик","диван","шкаф","шафа","кроват","ліжко","матрас","комод","кресл","крісл","ламп","ковер","килим","холодильник","стиральн","пральн","пылесос","пилосос","посуд","мебел","меблі","микроволнов","зеркал","дзеркал","полка"],"werk":["werkzeug","bohrmaschine","bohrhammer","akkuschrauber","sage ","kreissage","kettensage","schleifer","hammer","schrauben","rasenmaher","gartengerat","gartenschlauch","schubkarre","leiter ","hochdruckreiniger","kompressor","warmepumpe","heizung","heizkorper","solarmodul","photovoltaik","wechselrichter","schweissgerat","grill ","pflanzen","blumentopf","parkett","laminat","fliesen","holz ","инструмент","дрель","дриль","шуруповерт","пила ","молоток","газонокосилк","лестниц","сварк","паркет","ламинат","плитка","рассад"],"gesund":["defibrillator"," defi "," aed ","medizin","cpap","beatmung","lowenstein","coughassist","respironics","inhalator","inhaliergerat","blutdruck","rollstuhl","rollator","krucken","pflegebett","horgerat","brille","massagegerat","sauerstoff","treppenlift","дефибриллятор","дефібрилятор","медицин","ингалятор","інгалятор","давлени","тонометр","инвалидн","интвалідн","костыл","милиц","очки","слухов"],"mode":["kleidung"," kleid ","kleider","jacke","mantel","hose","jeans","schuhe","stiefel","sneaker","pullover"," hemd"," t-shirt","tasche","handtasche","rucksack","schmuck","ohrring","halskette","armband","armbanduhr"," uhr "," gurtel"," mutze","anzug ","одежд","одяг","платье","плаття","сукн","куртк","пальто","джинс","штаны","штани","обувь","взуття","ботин","сапог","чобот","кроссовк","сумк","рюкзак","украшени","прикрас","кольцо","часы ","годинник"],"baby":["kinderwagen","buggy","kindersitz","autositz","babyschale","babybett","kinderbett","babykleidung","kinderkleidung","windeln","spielzeug","puppe","kuscheltier","wickeltisch","hochstuhl","laufrad","schulranzen"," lego ","коляск","візок","автокресл","автокрісл","детск","дитяч","игрушк","іграшк","пеленал","подгузник","кукл"],"sport":["armbrust","crossbow","sportbogen","compoundbogen","bogenschiess","арбалет","hantel","fitness","laufband","heimtrainer","crosstrainer","fussball","tennis","tischtennis"," ski ","skier","snowboard","schlittschuh","inliner","zelt","camping","schlafsack","angel ","angelrute","kajak","schlauchboot","boxsack","yogamatte","sauna","гантел","тренажер","мяч","лыжи","лижі","сноуборд","коньки","ковзани","палатк","намет","удочк","вудк","велотренажер","спорт"],"hobby":["buch ","bucher","roman ","comic","brettspiel","gesellschaftsspiel","puzzle","munzen","briefmarken","sammlung","sammler","schallplatte","vinyl"," dvd ","blu-ray","gitarre","klavier","keyboard","geige","schlagzeug","modellbau","modelleisenbahn","gemalde","antik","книг","роман ","настольн","настільн","монет","марки ","коллекц","колекц","пластинк","гитар","гітар","пианино","піаніно","картин","антиквар"],"tier":["hundebett","hundeleine","hundefutter","katzenbaum","katzenklo","katzenfutter","aquarium","terrarium","kafig","transportbox","tierbedarf","halsband","sattel ","вольер","аквариум","акваріум","когтеточк","клетк","поводок","корм для"],"gewerbe":["gastronomie","ladeneinrichtung","verkaufstheke","palette","restposten","gabelstapler","hubwagen","industrie","maschine ","gewerbe","lagerregal","registrierkasse","generator","notstrom","погрузчик","поддон","оборудован","обладнан","промышлен","станок","верстат","генератор"],"schenk":["zu verschenken","verschenke","geschenkt","kostenlos abzugeben","отдам даром","отдам бесплатно","даром ","віддам"]},"Dienste":{"umzug":["umzug","umzuge","transport","transporter","mobeltaxi","entrumpel","haushaltsauflosung","kurier","abholdienst","переезд","переїзд","перевоз","перевез","грузчик","вантажник","вывоз"],"handwerk":["renovier","streichen","tapezier","maler","fliesenleger","elektriker","klempner","handwerker","trockenbau","montage","montiere","aufbauen","mobelaufbau","bodenleger","reparatur ","repariere","ремонт","покрас","обои","электрик","електрик","сантехник","сантехнік","плиточник","сборк","маляр"],"kfz":["autoreparatur","auto reparatur","kfz-meister","kfz","reifenwechsel","olwechsel","bremsen wechsel","autoaufbereitung","fehlerspeicher","ремонт авто","ремонт машин","автомеханик","автомеханік","замена масла","шиномонтаж","диагностика авто"],"putzen":["putzen","putzhilfe","putzfrau","reinigung","reinigungskraft","fensterputz","haushaltshilfe","bugeln","уборк","уборщиц","прибиран","помощь по дому","мытье окон","глажк"],"garten":["gartenarbeit","gartenhilfe","gartner","rasen mahen","hecke","hecken","baumfall","baum fallen","laub ","winterdienst","schnee raumen","садовник","садівник","косить","покос","стрижка газон","работа в саду"],"pc":["computerhilfe","pc-hilfe","computer","laptop","webseite","website","homepage","programmier","handy reparatur","handyreparatur","displaytausch","datenrettung","wlan","компьютерн","комп’ютерн","сайт","программир","програмув","ремонт телефон","ремонт ноутбук"],"lernen":["nachhilfe","unterricht","sprachkurs","deutschkurs","lehrer","lehrerin","lernen","mathe","gitarrenunterricht","klavierunterricht","fahrstunden","coaching","репетитор","уроки","урок ","обучени","навчан","учител","вчител","немецк","німецьк","курсы","курси"],"pflege":["betreuung","babysitter","kinderbetreuung","seniorenbetreuung","pflege","begleitung","einkaufshilfe","einkaufen fur","gassi","hundesitter","tiersitter","alltagshilfe","няня","присмотр","догляд","уход за","сиделк","доглядальниц","выгул","вигул","сопровожд"],"amt":["ubersetz","dolmetsch","formular","antrag","antrage","behorde","jobcenter","steuererklarung","bewerbung","lebenslauf","перевод","переклад","переводчик","перекладач","анкет","документ","заявлени","заяв","резюме","налогов"],"event":["hochzeit","geburtstag"," dj ","musiker"," band ","fotograf","fotoshooting","videograf","catering","torte","kuchen backen","moderator","feier","partyzelt","свадьб","весілл","день рождени","фотограф","видеограф","відеограф","музыкант","диджей","торт","тамада","ведущ"]}};
 /* Kategorie aus dem Text erkennen: laeuft im Browser, nichts wird verschickt */
 function guessSub(txt,prefer,only){
   var s=' '+String(txt||'').toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/ё/g,'е').replace(/['ʼ]/g,'’').replace(/[^0-9a-zа-яіїєґ’\-]+/g,' ')+' ',best=null,bs=0;
@@ -810,7 +867,7 @@ function renderPost(){
     h+='<h2>'+esc(t('p_text_t'))+'</h2><p class="lead">'+esc(t('p_text_l'))+'</p>';
     h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>';
     if(SUBS[draft.cat]){autoSub();h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()}
-    h+='<label class="f">'+esc(t('p_region'))+'</label><select class="in" onchange="draft.city=this.value">'+CITIES.map(function(c){return '<option'+(c.n===draft.city?' selected':'')+'>'+esc(c.n)+'</option>'}).join('')+'</select>';
+    h+='<label class="f">'+esc(t('p_region'))+'</label><div class="plw"><input class="in" id="pcity" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="'+esc(t('plz_ph'))+'"></div>';
     h+='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
     h+='<div class="foot"><button class="btn ghost" onclick="step=1;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
   }
@@ -834,6 +891,7 @@ function renderPost(){
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
   }
   s.innerHTML=h;
+  if($('pcity'))placeInput($('pcity'),draft.city,function(v){draft.city=v});
 }
 function photoPicker(){
   var n=(draft.old||[]).length+(draft.photos||[]).length,h='<div class="pk">';
@@ -880,7 +938,7 @@ function publish(){
   $('pub').disabled=true;var pp=isPeople(draft.cat);
   api('post',{cat:draft.cat,sub:SUBS[draft.cat]?draft.sub:'',kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,photos:draft.photos||[],keep_photos:draft.old||[],consent:true}).then(function(r){
     if(!r.ok){$('pub').disabled=false;toast(r.error);if(r.need_adult){fillYears();openO('o-age')}return}
-    closeO('o-post');$('region').value=draft.city;
+    closeO('o-post');setRegion(draft.city);
     tab=draft.cat===ADULT?ADULT:'';kind='';fSub='';
     renderTabs();loadList();loadMe();
     toast(r.pending?t('ph_pending'):(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail'))));
@@ -904,7 +962,7 @@ function renderChatList(){
   var h='';
   if(CT==='sys'){
     h=SYS.length?SYS.map(function(s){
-      var txt=s.code==='welcome'?t('s_welcome',SITE):(s.code==='ad_hidden'?t('s_hidden'):'');
+      var txt=s.code==='welcome'?t('s_welcome',SITE):(s.code==='ad_hidden'?t('s_hidden'):s.code==='ad_ok'?t('s_ok'):'');
       return '<div class="ci" style="cursor:default"><div class="av sysav">i</div><div class="meta"><div class="l1"><b>'+esc(SITE)+'</b><span class="dt">'+esc(fmtDate(s.t))+'</span></div><div class="l2"><div class="pv" style="white-space:normal;'+(s.seen?'':'color:var(--ink);font-weight:600')+'">'+esc(txt)+'</div>'+(s.seen?'':'<span class="bdg on"> </span>')+'</div></div></div>';
     }).join(''):'<div class="empty">'+esc(t('no_sys'))+'</div>';
     $('chatlist').innerHTML=h;
@@ -1059,7 +1117,6 @@ function sendRep(){
 /* ---------- Start ---------- */
 $('lang').onchange=function(){setLang(this.value)};
 $('locb').onclick=useLocation;
-$('region').addEventListener('change',loadList);
 $('radius').addEventListener('change',loadList);
 $('fpick').addEventListener('change',function(){pickPhoto(this)});
 $('fcam').addEventListener('change',function(){pickPhoto(this)});
@@ -1072,7 +1129,7 @@ $('qx').onclick=function(){$('q').value='';$('qx').style.display='none';qtxt='';
 document.addEventListener('click',function(e){var m=$('th-menu');if(m.classList.contains('on')&&!m.contains(e.target)&&!e.target.closest('.tb .ib0:last-of-type'))m.classList.remove('on')});
 L=detectLang();
 api('cities').then(function(r){
-  if(r.ok){CITIES=r.cities;if(r.tags)TAGK=r.tags}
+  if(r.ok){CITIES=r.cities;CITIES.forEach(function(c){c.la0=c.lat;c.lo0=c.lng});if(r.tags)TAGK=r.tags}
   setLang(L,true);
   loadList();pollBadge();
   clearInterval(badgeT);badgeT=setInterval(function(){if(!TH)pollBadge();if($('p-chat').classList.contains('on')&&!TH)loadChatList()},30000);
