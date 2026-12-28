@@ -421,20 +421,36 @@ function photo_process(string $b64): string {
   return $out;
 }
 
-/* Betreiber per E-Mail informieren: sofort, danach hoechstens alle 10 Minuten eine Sammelmail */
-function admin_ping(): void { q("DELETE FROM meta WHERE k='apend'"); q("INSERT INTO meta (k,v) VALUES ('apend','1')"); admin_flush(); }
+/* Betreiber per E-Mail informieren: jede neue Anzeige, jedes neue Foto und jede Meldung sofort.
+   Ab 15 Mails pro Stunde wird gesammelt (hoechstens alle 10 Minuten eine), damit das Postfach nicht ueberlaeuft. */
+function meta_get(string $k): string { return (string)(q('SELECT v FROM meta WHERE k=?', [$k])->fetchColumn() ?: ''); }
+function meta_set(string $k, string $v): void { q('DELETE FROM meta WHERE k=?', [$k]); q('INSERT INTO meta (k,v) VALUES (?,?)', [$k, $v]); }
+function admin_to(): string { return (string)cfg('admin_mail', 'kaischwarzkopf@gmail.com'); }
+function admin_link(): string { return rtrim((string)cfg('site_url'), '/').'/api/admin.php'; }
+function admin_ping(int $adId, string $what): void {
+  $h = date('YmdH'); [$hh, $n] = array_pad(explode(':', meta_get('amh')), 2, '0'); $n = $hh === $h ? (int)$n : 0;
+  if ($n < 15) {
+    meta_set('amh', $h.':'.($n + 1));
+    $a = q('SELECT * FROM ads WHERE id=?', [$adId])->fetch(); if (!$a) return;
+    $wait = $a['status'] === 'hidden' || q('SELECT 1 FROM adphotos WHERE ad_id=? AND ok=0 LIMIT 1', [$adId])->fetch();
+    $np = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=?', [$adId])->fetchColumn(); $pt = price_txt($a);
+    $short = mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 40);
+    $t = $what.($wait ? ', wartet auf deine Freigabe.' : ', ist schon online.')."\n\n".$a['nick'].' · '.$a['cat'].' · '.$a['city'].' · '.$np.' Foto(s)'.($pt !== '' ? ' · '.$pt : '')."\n\n".$a['text']."\n\n".($wait ? 'Prüfen: ' : 'Ansehen: ').admin_link()."\n";
+    if (send_mail(admin_to(), ($wait ? 'Prüfen: ' : 'Online: ').$short.' ('.date('H:i').')', $t)) return;
+    error_log('admin mail: Versand fehlgeschlagen, wird wiederholt');
+  }
+  meta_set('apend', '1');
+}
 function admin_flush(): void {
-  if (!q("SELECT 1 FROM meta WHERE k='apend'")->fetch()) return;
-  $last = (int)(q("SELECT v FROM meta WHERE k='amail'")->fetchColumn() ?: 0);
-  if ($last > time() - 600) return;
+  if (meta_get('apend') === '') return;
+  if ((int)meta_get('amail') > time() - 600) return;
   if (q("DELETE FROM meta WHERE k='apend'")->rowCount() < 1) return;   // ein anderer Aufruf schickt schon
-  q("DELETE FROM meta WHERE k='amail'"); q("INSERT INTO meta (k,v) VALUES ('amail',?)", [(string)time()]);
   $w = q("SELECT a.*, (SELECT COUNT(*) FROM adphotos p WHERE p.ad_id=a.id) AS np, (SELECT COUNT(*) FROM reports r WHERE r.ad_id=a.id AND r.status='open') AS nr FROM ads a WHERE (a.status='hidden' AND a.note='') OR (a.status='ok' AND (a.id IN (SELECT ad_id FROM reports WHERE status='open') OR a.id IN (SELECT ad_id FROM adphotos WHERE ok=0))) ORDER BY a.id DESC LIMIT 100")->fetchAll();
-  if (!$w) return;
+  if (!$w) return;   // schon alles erledigt: keine Mail, keine Pause
+  meta_set('amail', (string)time());
   $t = count($w)." Anzeige(n) warten auf dich:\n\n";
-  foreach (array_slice($w, 0, 15) as $a) $t .= '- '.$a['nick'].' ('.$a['cat'].', '.$a['city'].', '.(int)$a['np'].' Fotos'.((int)$a['nr'] ? ', '.(int)$a['nr'].'x GEMELDET' : '').(($pt = price_txt($a)) !== '' ? ', '.$pt : '').'): '.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 80).(($ch = ad_changes($a)) && $ch[0] ? "\n   Geändert: ".trim(html_entity_decode(strip_tags(implode('; ', array_map(fn($x) => strpos($x, 'Text:') === 0 ? 'Text' : $x, $ch[0]))), ENT_QUOTES, 'UTF-8')) : '')."\n";
-  $t .= "\nPrüfen: ".rtrim((string)cfg('site_url'), '/')."/api/admin.php\n";
-  send_mail((string)cfg('admin_mail', 'kaischwarzkopf@gmail.com'), count($w).' zu prüfen auf '.cfg('site_name').' ('.date('H:i').')', $t);
+  foreach (array_slice($w, 0, 15) as $a) $t .= '- '.$a['nick'].' ('.$a['cat'].', '.$a['city'].', '.(int)$a['np'].' Fotos'.((int)$a['nr'] ? ', '.(int)$a['nr'].'x GEMELDET' : '').(($pt = price_txt($a)) !== '' ? ', '.$pt : '').'): '.mb_substr(preg_replace('/\s+/u', ' ', $a['text']), 0, 80)."\n";
+  if (!send_mail(admin_to(), count($w).' Anzeigen prüfen ('.date('H:i').')', $t."\nPrüfen: ".admin_link()."\n")) meta_set('apend', '1');
 }
 function purge(): void {
   ensure_adphotos();

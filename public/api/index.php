@@ -33,7 +33,7 @@ try {
   fail(cfg('debug', false) ? $e->getMessage() : 'Serverfehler', 500);
 }
 function purge_safe(): void { try { purge(); } catch (Throwable $e) {} try { admin_flush(); } catch (Throwable $e) {} }
-function ping_safe(): void { try { admin_ping(); } catch (Throwable $e) { error_log('admin mail: '.$e->getMessage()); } }
+function ping_safe(int $ad, string $what): void { try { admin_ping($ad, $what); } catch (Throwable $e) { error_log('admin mail: '.$e->getMessage()); } }
 
 function act_cities(): void {
   $c = [];
@@ -197,7 +197,7 @@ function act_post(): void {
     $now = q('SELECT * FROM ads WHERE id=?', [$oid])->fetch(); $ch = ad_changes($now);
     q('UPDATE ads SET chg=? WHERE id=?', [$ch && $ch[2] ? time() : 0, $oid]);
     if ($old['status'] === 'hidden') { q("UPDATE ads SET note='' WHERE id=?", [$oid]); $pending = true; }   // zurueckgegeben und korrigiert: wieder in die Warteschlange
-    if ($pending) ping_safe();   // war sie online, bleibt sie online, nur die neuen Fotos warten
+    if ($pending) ping_safe($oid, $old['status'] === 'hidden' ? 'Geänderte Anzeige' : 'Neues Foto in einer Anzeige');   // war sie online, bleibt sie online, nur die neuen Fotos warten
     out(['ok'=>true,'id'=>$oid,'pending'=>(bool)$pending,'online'=>$old['status'] === 'ok']);
   }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
@@ -205,7 +205,7 @@ function act_post(): void {
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
   q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags,sub,price,vb) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)',
     [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub,$price,$vb]);
-  $newId = lastid(); photo_order([], save_photos($newId, $proc, 0, !$pending), (array)($b['order'] ?? [])); if ($pending) ping_safe();
+  $newId = lastid(); photo_order([], save_photos($newId, $proc, 0, !$pending), (array)($b['order'] ?? [])); ping_safe((int)$newId, 'Neue Anzeige');
   out(['ok'=>true,'id'=>$newId,'pending'=>(bool)$pending]);
 }
 
@@ -418,7 +418,7 @@ function act_report(): void {
     q("UPDATE ads SET status='hidden' WHERE id=?", [$id]); $hidden = true;
     q('INSERT INTO sysmsg (user_id,code,ref,created) VALUES (?,?,?,?)', [$ad['user_id'], 'ad_hidden', $id, time()]);
   }
-  ping_safe();
+  ping_safe($id, 'MELDUNG ('.$reason.')');
   out(['ok'=>true,'hidden'=>$hidden]);
 }
 
