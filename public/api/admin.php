@@ -31,7 +31,7 @@ if ($act) {
     $was = q('SELECT user_id, status FROM ads WHERE id=?', [$id])->fetch(); $mx = (int)($_POST['maxp'] ?? 0);   // nur freigeben, was auf der Seite zu sehen war
     $pn = (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0 AND id<=?', [$id, $mx])->fetchColumn();
     if ($was && ($was['status'] === 'hidden' || $pn)) trust_approved($id);   // freigegeben: keine Mitteilung, die Anzeige ist einfach da
-    q('UPDATE adphotos SET ok=1 WHERE ad_id=? AND id<=?', [$id, $mx]); q("UPDATE ads SET status='ok', note='' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); snap_save($id);
+    q('UPDATE adphotos SET ok=1 WHERE ad_id=? AND id<=?', [$id, $mx]); q("UPDATE ads SET status='ok', note='', sus='' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); snap_save($id);
   }
   if ($act === 'seen') snap_save($id);
   $why = trim(preg_replace('/\s+/u', ' ', implode('. ', array_filter([(string)($_POST['why'] ?? ''), (string)($_POST['why2'] ?? '')]))));
@@ -76,7 +76,7 @@ $new = q("SELECT * FROM ads WHERE status='ok' ORDER BY id DESC LIMIT 30")->fetch
 $oid = array_column($open, 'id'); $chg = array_filter(q("SELECT * FROM ads WHERE status='ok' AND chg>0 ORDER BY chg DESC LIMIT 60")->fetchAll(), fn($a) => !in_array($a['id'], $oid) && ($c = ad_changes($a)) && $c[2]);
 $ret = q("SELECT * FROM ads WHERE status='hidden' AND note<>'' ORDER BY id DESC LIMIT 50")->fetchAll();
 $whyf = '<div style="margin:6px 0"><select name=why style="padding:8px;max-width:100%"><option value="">Grund wählen …</option>'.implode('', array_map(fn($w) => '<option>'.$h($w).'</option>', WHY)).'</select> <input name=why2 maxlength=200 placeholder="oder eigener Text" style="padding:8px;width:230px;max-width:100%"></div><button name=do value=fix style="background:#e37400;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:600">✎ Zurückgeben, bitte ändern</button>';
-$diff = function($a) { $c = ad_changes($a); return $c && $c[0] ? '<div style="background:#fff4f4;border-left:4px solid #d00;padding:6px 10px;margin:8px 0"><b>Geändert:</b><br>'.implode('<br>', $c[0]).'</div>' : ''; };
+$diff = function($a) use ($h) { $c = ad_changes($a); return (!empty($a['sus']) ? '<div style="background:#fff3cd;border-left:4px solid #e37400;padding:6px 10px;margin:8px 0"><b>⚠ Verdacht auf Verbotenes:</b> „'.$h($a['sus']).'“</div>' : '').($c && $c[0] ? '<div style="background:#fff4f4;border-left:4px solid #d00;padding:6px 10px;margin:8px 0"><b>Geändert:</b><br>'.implode('<br>', $c[0]).'</div>' : ''); };
 $maxp = fn($id) => '<input type=hidden name=maxp value="'.(int)q('SELECT MAX(id) FROM adphotos WHERE ad_id=?', [$id])->fetchColumn().'">';
 $tr = function($uid) { ensure_trust(); $u = q('SELECT verified, trust FROM users WHERE id=?', [$uid])->fetch(); if (!$u) return '';
   if (trusted((int)$uid)) return ' · <span style="color:#1e8e3e"><b>★ Vertraut</b></span> <button name=do value=untrust>Vertrauen entziehen</button>';

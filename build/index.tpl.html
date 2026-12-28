@@ -302,7 +302,7 @@ textarea.in{min-height:96px;resize:vertical}
 var SITE='Anonyme Anzeigen';
 var L='de';
 function t(k){var s=(T[L]&&T[L][k]!=null)?T[L][k]:(T.de[k]!=null?T.de[k]:k);for(var i=1;i<arguments.length;i++)s=s.split('{'+(i-1)+'}').join(arguments[i]);return s}
-function srvErr(m){m=String(m||'');for(var i=0;i<SRV.length;i++){if(m.indexOf(SRV[i][0])===0)return t(SRV[i][1])}return m}
+function srvErr(m){m=String(m||'');for(var i=0;i<SRV.length;i++){if(m.indexOf(SRV[i][0])===0){var w=m.match(/„([^“]*)“/);return t(SRV[i][1],w?w[1]:'')}}return m}
 var COLORS=['#0f766e','#b45309','#6d28d9','#be123c','#1d4ed8','#4d7c0f','#0e7490','#a21caf'];
 var ADULT='Kennenlernen 18+',WALK='Spaziergang & Treffen';
 var CATS=['Waren','Dienste',WALK,ADULT];
@@ -497,7 +497,7 @@ function card(a,isMine){
   var col=COLORS[a.id%COLORS.length],person=!!a.g;
   var sub=[];
   if(person){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
-  sub.push(a.city);sub.push(a.km?t('km',a.km):t('here'));
+  sub.push(a.city);if(a.km!==null&&a.km!==undefined)sub.push(a.km?t('km',a.km):t('here'));
   var pt=priceTxt(a),tags=(pt?'<b class="prc">'+esc(pt)+'</b>':'')+'<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>';
   tags+=tagChips(a);
   if(a.status==='ok'&&a.pend)tags+='<span class="tag fin">'+esc(t('ph_wait'))+'</span>';
@@ -643,7 +643,7 @@ function openAd(id){
   var mine=false;(ME.ads||[]).forEach(function(x){if(x.id===id)mine=true});
   var fu=(a.photos||[]).map(function(i){return 'api/index.php?a=adimg&id='+i}),all=fu.join('|');
   var sub=[];if(a.g){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
-  sub.push(a.city);sub.push(a.km?t('km',a.km):t('here'));
+  sub.push(a.city);if(a.km!==null&&a.km!==undefined)sub.push(a.km?t('km',a.km):t('here'));
   var h='<h2>'+esc(a.nick)+(a.ver?' <span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</h2><p class="lead">'+esc(sub.join(' · '))+'</p>';
   fu.forEach(function(u,i){h+='<img class="bigph" loading="lazy" src="'+u+'" alt="" onclick="event.stopPropagation();lbOpen(\''+all+'\','+i+')">'});
   h+='<div class="txt" style="font-size:16px;-webkit-line-clamp:unset;display:block">'+esc(a.text).replace(/\n/g,'<br>')+'</div>';
@@ -749,10 +749,11 @@ function renderEdit(){
   placeInput($('pcity'),draft.city,function(v){draft.city=v});
 }
 function saveEdit(){
-  step=1;var e=stepErr(1)||stepErr(2);if(e){toast(t(e));return}
+  step=1;var e=stepErr(1)||stepErr(2);if(e){toast(tErr(e));return}
   if(draft.cat===ADULT&&!adult){fillYears();openO('o-age');return}
   publish();
 }
+function tErr(e){return Array.isArray(e)?t(e[0],e[1]):t(e)}
 function stepErr(n){
   if(n===1){
     if(!/^[A-Za-zÄÖÜäöüßА-Яа-яІіЇїЄєҐґ0-9 _\-.]{2,20}$/.test(draft.nick||''))return 'v_nick';
@@ -805,9 +806,9 @@ function renderPost(){
   }
   if(step===4){
     var pp=isPeople(draft.cat);
-    var a={id:0,cat:draft.cat,sub:draft.sub,price:priceCents(draft.price),vb:!!draft.vb,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,pv:(draft.ph||[]).map(phSrc),photos:[],fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
+    var a={id:0,cat:draft.cat,sub:draft.sub,price:priceCents(draft.price),vb:!!draft.vb,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:null,ver:draft.reply==='mail',text:draft.text,pv:(draft.ph||[]).map(phSrc),photos:[],fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
     h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*<\/div><\/div>$/,'</div>')+'</div>';
-    h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t('p_consent'))+'</label>';
+    h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t(isPeople(draft.cat)?'p_consent':'p_consent_g'))+'</label>';
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
   }
   s.innerHTML=h;
@@ -906,6 +907,15 @@ function addPhotos(files){
   list.reduce(function(p,f){return p.then(function(){return compress(f,500000).then(function(d){draft.ph.push({d:d,o:f})},function(){toast(t('e_photo'))})})},Promise.resolve()).then(renderPost);
 }
 function opt(v,ti,body){return '<div class="opt'+(draft.reply===v?' on':'')+'" onclick="draft.reply=\''+v+'\';if(draft.days>maxDays())draft.days=3;renderPost()"><b>'+esc(ti)+'</b>'+body+'</div>'}
+var WORDS=[["kokain|heroin |amphetamin|crystal meth|marihuana|haschisch|cannabis|ecstasy| mdma | lsd | koks | kiff| gekifft| joints? | weed | thc |purple haze| crack pfeife|zauberpilz|magic mushroom| ketamin ","","kein (cannabis|marihuana|thc)|ohne thc|joint venture"],[" (gras|grass|pillen|pilze|blüten|haze|speed|dope) ","rauch|kiff| high |breit werden| thc | cbd |joint| cali |indica|sativa| haze |stoned|berauscht|trip |party ?pille|zum ziehen","rauchmelder|rauchfrei|nichtraucher|high speed"],[" gras (?:[^ ]+ ){0,2}?\\d+ ?(g|gr|gramm) | \\d+ ?(g|gr|gramm) gras ","","samen|saat|rasen|dünger|futter"],["марихуан|гашиш|анаша|кокаин|кокаїн|героин |героїн |амфетамин|амфетамін|мефедрон|каннабис|канабіс|закладк[аиу] .*(грамм|вес|соль)| косяк (травы|накур)|травк[аиу] (для|чтобы|щоб) (кур|пок)","",""],["schusswaffe|maschinenpistole|scharfe waffe|sprengstoff|handgranate|schalldämpfer für (waffe|gewehr|pistole)| scharfe munition","",""],["pistole|revolver|munition","","klebe|heißkleb|spritz|massage|muskel|wasser|spielzeug|nerf|ausblas|blaspistole|kartusche|silikon|schaum|tank|zapf|farb|lackier|hochdruck|reinig|nagel|loch|löt|heißluft|fett|etikett|kinder|faschings|karneval|kostüm|playmobil|lego|revolverdreh|revolverkopf|film|buch|poster|sand|temperatur"],["пистолет|пістолет|револьвер|боеприпас|взрывчатк|вибухівк|огнестрел|вогнепальн","","игруш|іграш|клее|клей|массаж|масаж|водян|водяний|краск|фарб|монтажн|строительн|будівельн|пен[аыу]|заправ|детск|дитяч"],["falschgeld|gefälscht(e|er|es|en)? (ausweis|führerschein|papiere|geld|pass)|фальшив(ые|ый) (деньги|документ|паспорт)|краден(ый|ое|ая)| gestohlen","","nicht gestohlen|wurde (mir )?gestohlen|не краден"],[" (telegram|whatsapp|whats app|watsapp|телеграм|телеграмм|ватсап|вотсап|вацап|вайбер|viber) | tg ?:| auf (tg|wa|signal) | (per|über|via) (tg|wa|signal) | (schreib|melde?) [^.]{0,25} (tg|wa|signal) ","",""],[" hausbesuche? ","massage|entspann|diskret|sinnlich|erotik|dame|verwöhn",""]];
+function badWord(x){
+  var s=' '+String(x).toLowerCase().replace(/[^0-9a-zà-ÿа-яѐ-ӿ:.]+/g,' ').trim()+' ',r=null;s=s.replace(/\.(?=\s)/g,' . ').replace(/ +/g,' ');
+  WORDS.some(function(w){
+    var m=s.match(new RegExp(w[0]));if(!m||(w[1]&&!new RegExp(w[1]).test(s))||(w[2]&&new RegExp(w[2]).test(s)))return false;
+    var p=m.index,a=s.lastIndexOf(' ',p),e=s.indexOf(' ',p+m[0].replace(/ +$/,'').length);r=s.slice(a,e<0?s.length:e).trim();return true;
+  });
+  return r;
+}
 function localBad(x){
   if(x.length<15)return 'e_short';
   if(/(https?:\/\/|www\.)/i.test(x))return 'e_links';
@@ -914,11 +924,11 @@ function localBad(x){
   var l=x.toLowerCase();
   if(/armbrust|crossbow/.test(l)&&!/ab 18|18\+|volljährig|nur an erwachsene/.test(l))return 'e_arm';
   if(/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/.test(l)&&!/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/.test(l))return 'e_med';
-  if(/kokain|heroin|amphetamin|crystal meth|marihuana|cannabis|haschisch|ecstasy|schusswaffe|pistole|revolver|munition|sprengstoff|falschgeld|gestohlen/.test(l))return 'e_ban';
+  var w=badWord(x);if(w)return ['e_ban',w];
   return null;
 }
 function nextPost(){
-  if(step<3){var er=stepErr(step);if(er){toast(t(er));return}}
+  if(step<3){var er=stepErr(step);if(er){toast(tErr(er));return}}
   if(step===1){
     if(draft.cat===ADULT&&!adult){fillYears();openO('o-age');return}
   }
@@ -935,7 +945,7 @@ function publish(){
     tab=draft.cat===ADULT?ADULT:'';kind='';fSub='';
     renderTabs();loadList();loadMe();
     if(!draft.edit)pushAsk();
-    toast(r.pending?t(r.online?'ph_pend_e':'ph_pending'):(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail'))));
+    toast(r.check?t('pend_txt'):r.pending?t(r.online?'ph_pend_e':'ph_pending'):(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail'))));
   });
 }
 

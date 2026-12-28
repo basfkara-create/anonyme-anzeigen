@@ -1,3 +1,6 @@
+<Files "words.php">
+  Require all denied
+</Files>
 <Files "push.php">
   Require all denied
 </Files>

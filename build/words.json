@@ -1,0 +1,52 @@
+[
+[
+"kokain|heroin |amphetamin|crystal meth|marihuana|haschisch|cannabis|ecstasy| mdma | lsd | koks | kiff| gekifft| joints? | weed | thc |purple haze| crack pfeife|zauberpilz|magic mushroom| ketamin ",
+"",
+"kein (cannabis|marihuana|thc)|ohne thc|joint venture"
+],
+[
+" (gras|grass|pillen|pilze|blüten|haze|speed|dope) ",
+"rauch|kiff| high |breit werden| thc | cbd |joint| cali |indica|sativa| haze |stoned|berauscht|trip |party ?pille|zum ziehen",
+"rauchmelder|rauchfrei|nichtraucher|high speed"
+],
+[
+" gras (?:[^ ]+ ){0,2}?\\d+ ?(g|gr|gramm) | \\d+ ?(g|gr|gramm) gras ",
+"",
+"samen|saat|rasen|dünger|futter"
+],
+[
+"марихуан|гашиш|анаша|кокаин|кокаїн|героин |героїн |амфетамин|амфетамін|мефедрон|каннабис|канабіс|закладк[аиу] .*(грамм|вес|соль)| косяк (травы|накур)|травк[аиу] (для|чтобы|щоб) (кур|пок)",
+"",
+""
+],
+[
+"schusswaffe|maschinenpistole|scharfe waffe|sprengstoff|handgranate|schalldämpfer für (waffe|gewehr|pistole)| scharfe munition",
+"",
+""
+],
+[
+"pistole|revolver|munition",
+"",
+"klebe|heißkleb|spritz|massage|muskel|wasser|spielzeug|nerf|ausblas|blaspistole|kartusche|silikon|schaum|tank|zapf|farb|lackier|hochdruck|reinig|nagel|loch|löt|heißluft|fett|etikett|kinder|faschings|karneval|kostüm|playmobil|lego|revolverdreh|revolverkopf|film|buch|poster|sand|temperatur"
+],
+[
+"пистолет|пістолет|револьвер|боеприпас|взрывчатк|вибухівк|огнестрел|вогнепальн",
+"",
+"игруш|іграш|клее|клей|массаж|масаж|водян|водяний|краск|фарб|монтажн|строительн|будівельн|пен[аыу]|заправ|детск|дитяч"
+],
+[
+"falschgeld|gefälscht(e|er|es|en)? (ausweis|führerschein|papiere|geld|pass)|фальшив(ые|ый) (деньги|документ|паспорт)|краден(ый|ое|ая)| gestohlen",
+"",
+"nicht gestohlen|wurde (mir )?gestohlen|не краден"
+],
+[
+" (telegram|whatsapp|whats app|watsapp|телеграм|телеграмм|ватсап|вотсап|вацап|вайбер|viber) | tg ?:| auf (tg|wa|signal) | (per|über|via) (tg|wa|signal) | (schreib|melde?) [^.]{0,25} (tg|wa|signal) ",
+"",
+""
+],
+[
+" hausbesuche? ",
+"massage|entspann|diskret|sinnlich|erotik|dame|verwöhn",
+""
+]
+]

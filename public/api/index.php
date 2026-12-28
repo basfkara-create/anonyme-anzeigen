@@ -136,9 +136,10 @@ function bad_text(string $t, string $cat = ''): ?string {
   if ($cat === ADULT_CAT && preg_match('/\d\s*(€|eur\b|euro|,-)|(€|eur\b|euro)\s*\d/iu', $t)) return 'Im Bereich „Kennenlernen 18+“ sind keine Geldbeträge erlaubt.';
   if (preg_match('/armbrust|crossbow/u', $low) && !preg_match('/ab 18|18\+|volljährig|nur an erwachsene/u', $low)) return 'Armbrust: Bitte schreibe „nur ab 18“ in den Text.';
   if (preg_match('/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/u', $low) && !preg_match('/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/u', $low)) return 'Medizingeräte: Bitte angeben, ob das Gerät defekt (nur Ersatzteile) oder geprüft ist.';
-  if (preg_match('/kokain|heroin|amphetamin|crystal meth|marihuana|cannabis|haschisch|ecstasy|lsd\b|schusswaffe|pistole|revolver|maschinenpistole|munition|sprengstoff|falschgeld|gefälschte? (ausweis|führerschein|papiere)|gestohlen/u', $low)) return 'Das ist hier nicht erlaubt (Drogen, Schusswaffen, Fälschungen, Diebesgut).';
-  $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($t), -1, PREG_SPLIT_NO_EMPTY);
-  foreach ((array)cfg('badwords', []) as $w) if (in_array($w, $words, true)) return 'Das Wort „'.$w.'“ ist hier nicht erlaubt.';
+  if (($w = banned_word($t)) !== null) return 'Das geht hier nicht: „'.$w.'“. Verboten sind Drogen, Schusswaffen, Fälschungen, Diebesgut und Kontakte außerhalb der Seite.';
+  // Zusaetzliche Woerter aus der config. Mehrdeutige (Gras, Signal, Pillen ...) entscheidet die Tabelle oben nach dem Zusammenhang
+  $words = preg_split('/[^\p{L}\p{N}]+/u', $low, -1, PREG_SPLIT_NO_EMPTY);
+  foreach (array_diff((array)cfg('badwords', []), ['gras','signal','pillen','hausbesuch','tg','wa']) as $w) if (in_array($w, $words, true)) return 'Das geht hier nicht: „'.$w.'“. Verboten sind Drogen, Schusswaffen, Fälschungen, Diebesgut und Kontakte außerhalb der Seite.';
   return null;
 }
 
@@ -177,7 +178,9 @@ function act_post(): void {
   $city = (string)($b['city'] ?? ''); if (!loc($city)) fail('Bitte PLZ oder Ort eingeben und aus der Liste wählen.');
   $text = clean((string)($b['text'] ?? ''), 600);
   if ($m = bad_text($text, $cat)) fail($m);
+  $sus = ($old && $old['text'] === $text) ? '' : (string)banned_word($text, SUSPECT);   // gleicher, schon gesehener Text wird nicht noch einmal geprueft
   $nick = clean((string)($b['nick'] ?? ''), 20);
+  if (banned_word('xx '.$nick.' xx') !== null) fail('Bitte einen Spitznamen ohne verbotene Wörter wählen.');
   if ($nick === '' || !preg_match('/^[\p{L}\p{N} _\-.]{2,20}$/u', $nick)) fail('Bitte einen Spitznamen (2–20 Zeichen, keine Sonderzeichen).');
   $fin = null;
   if ($cat === ADULT_CAT) { if (!isset($b['fin'])) fail('Bitte „Finanzielles Interesse“ angeben.'); $fin = !empty($b['fin']) ? 1 : 0; }
@@ -199,17 +202,19 @@ function act_post(): void {
     photo_order($keep, save_photos($oid, $proc, count($keep), !$pending), (array)($b['order'] ?? []));
     $now = q('SELECT * FROM ads WHERE id=?', [$oid])->fetch(); $ch = ad_changes($now);
     q('UPDATE ads SET chg=? WHERE id=?', [$ch && $ch[2] ? time() : 0, $oid]);
+    if ($sus !== '') { q("UPDATE ads SET status='hidden', sus=? WHERE id=?", [mb_substr($sus, 0, 60), $oid]); $pending = true; }
     if ($old['status'] === 'hidden') { q("UPDATE ads SET note='' WHERE id=?", [$oid]); $pending = true; }   // zurueckgegeben und korrigiert: wieder in die Warteschlange
-    if ($pending) ping_safe($oid, $old['status'] === 'hidden' ? 'Geänderte Anzeige' : 'Neues Foto in einer Anzeige');   // war sie online, bleibt sie online, nur die neuen Fotos warten
-    out(['ok'=>true,'id'=>$oid,'pending'=>(bool)$pending,'online'=>$old['status'] === 'ok']);
+    if ($pending) ping_safe($oid, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : ($old['status'] === 'hidden' ? 'Geänderte Anzeige' : 'Neues Foto in einer Anzeige'));   // war sie online, bleibt sie online, nur die neuen Fotos warten
+    out(['ok'=>true,'id'=>$oid,'pending'=>(bool)$pending,'online'=>$old['status'] === 'ok' && $sus === '', 'check'=>$sus !== '']);
   }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
   $today = q('SELECT COUNT(*) FROM ads WHERE user_id=? AND created>? AND status<>?', [$u['id'], time() - 86400, 'del'])->fetchColumn();
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
   q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags,sub,price,vb) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)',
-    [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub,$price,$vb]);
-  $newId = lastid(); photo_order([], save_photos($newId, $proc, 0, !$pending), (array)($b['order'] ?? [])); ping_safe((int)$newId, 'Neue Anzeige');
-  out(['ok'=>true,'id'=>$newId,'pending'=>(bool)$pending]);
+    [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending || $sus !== '' ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub,$price,$vb]);
+  $newId = lastid(); if ($sus !== '') q('UPDATE ads SET sus=? WHERE id=?', [mb_substr($sus, 0, 60), $newId]);
+  photo_order([], save_photos($newId, $proc, 0, !$pending), (array)($b['order'] ?? [])); ping_safe((int)$newId, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : 'Neue Anzeige');
+  out(['ok'=>true,'id'=>$newId,'pending'=>$pending || $sus !== '','check'=>$sus !== '']);
 }
 
 /** Reihenfolge vom Nutzer: Zahlen = vorhandene Fotos, n0, n1 ... = neue. Das erste ist das Hauptfoto. */

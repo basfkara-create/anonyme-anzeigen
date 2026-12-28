@@ -6,6 +6,7 @@ $GLOBALS['cfg'] = require __DIR__.'/config.php';
 function cfg(string $k, $d = null) { return $GLOBALS['cfg'][$k] ?? $d; }
 
 require_once __DIR__.'/push.php';
+require_once __DIR__.'/words.php';
 const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
 const ADULT_CAT = 'Kennenlernen 18+';
 const WALK_CAT = 'Spaziergang & Treffen';
@@ -227,7 +228,7 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
   return [
     'id'=>(int)$a['id'], 'cat'=>$a['cat'], 'sub'=>(string)($a['sub'] ?? ''), 'price'=>isset($a['price']) ? (int)$a['price'] : null, 'vb'=>!empty($a['vb']), 'nick'=>$a['nick'], 'g'=>$a['g'], 'want'=>$a['want'], 'age'=>$by > 0 ? age_of($by) : null,
     'kind'=>$a['kind'] ?? 'biete', 'tags'=>array_values(array_filter(explode(',', (string)($a['tags'] ?? '')))),
-    'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : 0,
+    'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : null,
     'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
     'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'],
     'photos'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=?'.($own ? '' : ' AND ok=1').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN)),
@@ -394,7 +395,7 @@ function ensure_adphotos(): void {
     if (!$my) db()->exec('CREATE INDEX IF NOT EXISTS idx_adphotos_ad ON adphotos (ad_id)');
   } catch (Throwable $e) { /* schon da */ }
   // ok=0: neues Foto wartet auf Freigabe. snap: zuletzt gesehener Stand der Anzeige, chg: seitdem geaendert (Zeit)
-  foreach ([['adphotos','ok','INT NOT NULL DEFAULT 1'], ['ads','snap',$my ? 'MEDIUMTEXT NULL' : 'TEXT NULL'], ['ads','chg','INT NOT NULL DEFAULT 0'], ['ads','note',"VARCHAR(300) NOT NULL DEFAULT ''"], ['sysmsg','txt',"VARCHAR(300) NOT NULL DEFAULT ''"]] as [$t, $c, $d]) {
+  foreach ([['adphotos','ok','INT NOT NULL DEFAULT 1'], ['ads','snap',$my ? 'MEDIUMTEXT NULL' : 'TEXT NULL'], ['ads','chg','INT NOT NULL DEFAULT 0'], ['ads','sus',"VARCHAR(80) NOT NULL DEFAULT ''"], ['ads','note',"VARCHAR(300) NOT NULL DEFAULT ''"], ['sysmsg','txt',"VARCHAR(300) NOT NULL DEFAULT ''"]] as [$t, $c, $d]) {
     try { q("SELECT $c FROM $t LIMIT 1")->fetch(); }
     catch (Throwable $e) { try { db()->exec("ALTER TABLE $t ADD COLUMN $c $d"); } catch (Throwable $e2) { /* schon da */ } }
   }
