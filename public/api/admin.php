@@ -63,7 +63,7 @@ header('Content-Type: text/html; charset=utf-8');
 <body><h2>Admin</h2><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
 <h3>Zu prüfen (neue Fotos) / gemeldet</h3>
 <?php if (!$open) echo '<p>Nichts offen.</p>'; foreach ($open as $a): ?>
-<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?> · Status: <?=$h($a['status'])?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
+<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?> · Status: <?=$h($a['status'])?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
 <?=$pics((int)$a['id'])?>
 <?php foreach (q("SELECT reason, evidence FROM reports WHERE ad_id=? AND status='open'", [$a['id']])->fetchAll() as $r): ?>
 <br><small>Grund: <?=$h($r['reason'])?><?php if ($r['evidence']) echo '<br>Beleg: '.preg_replace_callback('/\[Foto #(\d+)\]/', fn($m) => '<a target=_blank href="admin.php?key='.urlencode($key).'&photo='.$m[1].'">[Foto #'.$m[1].']</a>', nl2br($h($r['evidence']))); ?></small><?php endforeach; ?>
@@ -78,7 +78,7 @@ header('Content-Type: text/html; charset=utf-8');
 <?php endforeach; ?>
 <h3>Neueste Anzeigen</h3>
 <?php foreach ($new as $a): ?>
-<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?> · <?=$h($a['city'])?><br><?=$h($a['text'])?>
+<div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> · <?=$h($a['city'])?><br><?=$h($a['text'])?>
 <?=$pics((int)$a['id'])?>
 <form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><button name=do value=hide>Anzeige verstecken</button><button name=do value=delete>Anzeige löschen</button><button name=do value=ban onclick="return confirm('Den NUTZER 30 Tage sperren?')">Nutzer sperren</button><label><input type=checkbox name=alle value=1> alle Anzeigen löschen</label></form></div>
 <?php endforeach; ?></body>

@@ -295,6 +295,7 @@ var CATKEY={'Waren':'c_Waren','Dienste':'c_Dienste','Spaziergang & Treffen':'c_w
 var TAGK=['fetisch','paare','massage','freundschaft','einmalig','beziehung','nurchat','spaziergang','ausgehen','ichsahdich'];
 var CITIES=[];
 var tab='',kind='',noFin=false,fTag='',fAg='',fAw='',adult=false,qtxt='';
+var fSub='';
 var ME={status:'anon',ads:[],limits:{maxDays:3,perDay:1}},draft={},step=1,ADS=[],pollT=null,repAd=null,badgeT=null;
 var TH=null,curPhoto=null,REV={},CT='all',THR=[],SYS=[];
 
@@ -374,17 +375,20 @@ function renderTabs(){
     f+='<label class="sw"><input type="checkbox" id="f-fin" '+(noFin?'checked':'')+'> '+esc(t('fin_only'))+'</label>';
   }else{
     f='<div class="seg" style="gap:6px">'+[['',t('k_all')],['biete',t('k_biete')],['suche',t('k_suche')]].map(function(k){return '<button class="'+(kind===k[0]?'on':'')+'" style="padding:5px 11px;border-radius:999px;font-size:13px" data-k="'+k[0]+'">'+esc(k[1])+'</button>'}).join('')+'</div>';
+    if(SUBS[tab])f+='<select class="sel" id="f-sub" style="width:100%">'+subOpts(tab,fSub,t('sub_all'))+'</select>';
   }
+  var fsb=tab!==ADULT&&SUBS[tab];
   $('filters').innerHTML=f;
   if(tab===ADULT){
     $('f-ag').onchange=function(){fAg=this.value;loadList()};$('f-aw').onchange=function(){fAw=this.value;loadList()};
     $('f-tag').onchange=function(){fTag=this.value;loadList()};$('f-fin').onchange=function(){noFin=this.checked;loadList()};
-  }else Array.prototype.forEach.call(document.querySelectorAll('#filters [data-k]'),function(b){b.onclick=function(){kind=b.getAttribute('data-k');renderTabs();loadList()}});
+  }else{if(fsb)$('f-sub').onchange=function(){fSub=this.value;loadList()};
+  Array.prototype.forEach.call(document.querySelectorAll('#filters [data-k]'),function(b){b.onclick=function(){kind=b.getAttribute('data-k');renderTabs();loadList()}})}
   $('notice').innerHTML=(tab===WALK||tab===ADULT)?'<div class="notice"><b>'+esc(t('safe_b'))+'</b>'+esc(t('safe'))+'</div>':'';
 }
 function setTab(c){
   if(c===ADULT&&!adult){tab=c;renderTabs();fillYears();openO('o-age');return}
-  tab=c;renderTabs();loadList();
+  if(tab!==c)fSub='';tab=c;renderTabs();loadList();
 }
 function fillYears(){
   var y=new Date().getFullYear(),h='<option value="">'+esc(t('age_pick'))+'</option>';
@@ -424,7 +428,7 @@ function card(a,isMine){
   var sub=[];
   if(person){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
   sub.push(a.city);sub.push(a.km?t('km',a.km):t('here'));
-  var tags='<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>';
+  var tags='<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>';var si=subInfo(a.cat,a.sub);if(si)tags+='<span class="tag" title="'+esc(subName(si))+'">'+si[1]+'</span>';
   if(!person)tags+='<span class="tag '+(a.kind==='suche'?'ks':'kb')+'">'+esc(a.kind==='suche'?t('k_suche'):t('k_biete'))+'</span>';
   tags+=tagChips(a);
   if(a.status==='hidden')tags+='<span class="tag fin">'+esc(t('checking'))+'</span>';
@@ -449,7 +453,7 @@ function lbTap(){if(LBI<LB.length-1){LBI++;$('lbimg').src=LB[LBI]}else closeO('o
 var EXKEY={'Waren':'ex_Waren','Dienste':'ex_Dienste','Spaziergang & Treffen':'ex_walk','Kennenlernen 18+':'ex_adult'};
 var EXTAGS={'Kennenlernen 18+':['nurchat','ausgehen'],'Spaziergang & Treffen':['spaziergang']};
 function exampleCards(){
-  if(qtxt)return '';
+  if(qtxt||fSub)return '';
   if(tab===ADULT){if(noFin||fTag||fAg||fAw)return ''}else if(kind)return '';
   var cats=tab?[tab]:CATS.filter(function(c){return c!==ADULT||adult});
   return cats.map(function(c){
@@ -467,6 +471,7 @@ function loadList(){
   if(tab)qs+='&cat='+encodeURIComponent(tab);
   if(tab===ADULT){if(noFin)qs+='&nofin=1';if(fTag)qs+='&tag='+fTag;if(fAg)qs+='&ag='+fAg;if(fAw)qs+='&aw='+fAw}
   else if(kind)qs+='&kind='+kind;
+  if(SUBS[tab]&&fSub)qs+='&sub='+fSub;
   if(qtxt)qs+='&q='+encodeURIComponent(qtxt);
   var my=++listSeq;
   api('list',null,qs).then(function(r){
@@ -546,7 +551,8 @@ function openAd(id){
   var h='<h2>'+esc(a.nick)+(a.ver?' <span class="ver">✔ '+esc(t('verified'))+'</span>':'')+'</h2><p class="lead">'+esc(sub.join(' · '))+'</p>';
   fu.forEach(function(u,i){h+='<img class="bigph" loading="lazy" src="'+u+'" alt="" onclick="lbOpen(\''+all+'\')">'});
   h+='<div class="txt" style="font-size:16px;-webkit-line-clamp:unset;display:block">'+esc(a.text).replace(/\n/g,'<br>')+'</div>';
-  h+='<div class="tags"><span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>'+(a.g?'':'<span class="tag '+(a.kind==='suche'?'ks':'kb')+'">'+esc(a.kind==='suche'?t('k_suche'):t('k_biete'))+'</span>')+tagChips(a)+'</div>';
+  var si=subInfo(a.cat,a.sub);
+  h+='<div class="tags">'+(si?'<span class="tag">'+si[1]+' '+esc(subName(si))+'</span>':'')+'<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>'+(a.g?'':'<span class="tag '+(a.kind==='suche'?'ks':'kb')+'">'+esc(a.kind==='suche'?t('k_suche'):t('k_biete'))+'</span>')+tagChips(a)+'</div>';
   h+=mine?'<div class="foot"><button class="btn ghost" onclick="closeO(\'o-ad\');editAd('+id+')">'+esc(t('edit'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');renewAd('+id+')">'+esc(t('renew'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');delAd('+id+')">'+esc(t('del'))+'</button></div>':
     '<div class="foot"><button class="btn" onclick="closeO(\'o-ad\');openChat('+id+')">'+esc(t('reply'))+'</button><button class="btn ghost" onclick="closeO(\'o-ad\');openRep('+id+')">'+esc(t('report'))+'</button></div>';
   h+='<div class="foot"><button class="btn ghost" style="width:100%" onclick="closeO(\'o-ad\')">'+esc(t('cancel'))+'</button></div>';
@@ -554,7 +560,7 @@ function openAd(id){
 }
 function editAd(id){
   var a=null;ME.ads.forEach(function(x){if(x.id===id)a=x});if(!a)return;
-  draft={edit:id,cat:a.cat,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),old:(a.photos||[]).slice(),photos:[]};
+  draft={edit:id,cat:a.cat,sub:a.sub||'',subMan:!!a.sub,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),old:(a.photos||[]).slice(),photos:[]};
   if(a.fin!==null&&typeof a.fin!=='undefined')draft.fin=a.fin;
   step=1;renderPost();openO('o-post');
 }
@@ -572,8 +578,34 @@ function openPost(){
   });
 }
 function steps(n){var s='<div class="steps">';for(var i=1;i<=4;i++)s+='<i class="'+(i<=n?'on':'')+'"></i>';return s+'</div>'}
+var SUBS={Waren:[["auto", "🚗", "Auto, Rad & Teile", "Авто, вело й запчастини", "Авто, вело и запчасти"], ["elek", "📱", "Elektronik & Handy", "Електроніка й телефони", "Электроника и телефоны"], ["moebel", "🛋️", "Möbel & Haushalt", "Меблі й дім", "Мебель и дом"], ["werk", "🔧", "Werkzeug & Garten", "Інструменти й сад", "Инструменты и сад"], ["gesund", "🩺", "Gesundheit & Medizintechnik", "Здоров’я й медтехніка", "Здоровье и медтехника"], ["mode", "👕", "Kleidung & Schmuck", "Одяг і прикраси", "Одежда и украшения"], ["baby", "🧸", "Baby & Kind", "Дитячі речі", "Детские вещи"], ["sport", "⚽", "Sport & Freizeit", "Спорт і дозвілля", "Спорт и отдых"], ["hobby", "📚", "Bücher, Spiele & Sammeln", "Книги, ігри, колекції", "Книги, игры, коллекции"], ["tier", "🐾", "Tierbedarf", "Для тварин", "Для животных"], ["gewerbe", "🏭", "Gewerbe & Maschinen", "Бізнес і обладнання", "Бизнес и оборудование"], ["schenk", "🎁", "Zu verschenken", "Віддам даром", "Отдам даром"], ["sonst", "📦", "Sonstiges", "Інше", "Другое"]],Dienste:[["umzug", "🚚", "Umzug & Transport", "Переїзд і перевезення", "Переезд и перевозки"], ["handwerk", "🔨", "Handwerk & Renovierung", "Ремонт", "Ремонт и стройка"], ["kfz", "🚗", "Auto-Reparatur", "Ремонт авто", "Ремонт авто"], ["putzen", "🧹", "Reinigung & Haushalt", "Прибирання", "Уборка и дом"], ["garten", "🌿", "Gartenarbeit", "Робота в саду", "Работа в саду"], ["pc", "💻", "Computer & Handy-Hilfe", "Комп’ютери й телефони", "Компьютеры и телефоны"], ["lernen", "🎓", "Unterricht & Sprachen", "Навчання й мови", "Обучение и языки"], ["pflege", "🤝", "Betreuung & Hilfe", "Догляд і допомога", "Уход и помощь"], ["amt", "📝", "Übersetzen & Formulare", "Переклади й документи", "Переводы и документы"], ["event", "🎉", "Feiern, Musik & Foto", "Свята, музика, фото", "Праздники, музыка, фото"], ["sonst", "📦", "Sonstiges", "Інше", "Другое"]]};
+function subInfo(c,k){var r=null;(SUBS[c]||[]).forEach(function(x){if(x[0]===k)r=x});return r}
+function subName(x){return x[L==='uk'?3:L==='ru'?4:2]}
+function subOpts(c,cur,first){return '<option value="">'+esc(first)+'</option>'+(SUBS[c]||[]).map(function(x){return '<option value="'+x[0]+'"'+(cur===x[0]?' selected':'')+'>'+x[1]+' '+esc(subName(x))+'</option>'}).join('')}
+var KW={"Waren":{"auto":["autoteile","kfz","pkw"," auto "," autos "," golf ","mercedes"," bmw "," audi "," opel "," ford ","volkswagen"," vw ","renault","kangoo","skoda","toyota","reifen","felgen","winterrader","sommerrader","motorrad","roller","moped","anhanger","wohnwagen","wohnmobil","fahrrad","e-bike","ebike","auspuff","stossstange","dachbox","машин","авто ","автозапчаст","мерседес","шины","шини","резина","колес","диски","велосипед","скутер","мотоцикл","прицеп","запчаст"],"elek":["handy","smartphone","iphone","samsung","xiaomi","huawei","tablet","ipad","laptop","notebook","computer","monitor","fernseher"," tv ","kopfhorer","lautsprecher","kamera","drucker","playstation","xbox","nintendo","konsole","router","ladegerat","powerbank","smartwatch","grafikkarte","festplatte","verstarker","телефон","айфон","ноутбук","телевизор","телевізор","компьютер","комп’ютер","наушник","навушник","принтер","планшет","камера","монитор","приставка","колонк"],"moebel":["stuhl","stuhle","tisch","sofa","couch","schrank","regal","bett","matratze","kommode","sessel","lampe","teppich","kuche","kuhlschrank","waschmaschine","trockner","geschirr","spulmaschine","herd ","backofen","mikrowelle","staubsauger","kaffeemaschine","kaffeevollautomat","toaster","gefrierschrank","topfe","pfanne","vorhang","spiegel","mobel","gartenstuhl","gartentisch"," deko","стул","стол ","столик","диван","шкаф","шафа","кроват","ліжко","матрас","комод","кресл","крісл","ламп","ковер","килим","холодильник","стиральн","пральн","пылесос","пилосос","посуд","мебел","меблі","микроволнов","зеркал","дзеркал","полка"],"werk":["werkzeug","bohrmaschine","bohrhammer","akkuschrauber","sage ","kreissage","kettensage","schleifer","hammer","schrauben","rasenmaher","gartengerat","gartenschlauch","schubkarre","leiter ","hochdruckreiniger","kompressor","warmepumpe","heizung","heizkorper","solarmodul","photovoltaik","wechselrichter","schweissgerat","grill ","pflanzen","blumentopf","parkett","laminat","fliesen","holz ","инструмент","дрель","дриль","шуруповерт","пила ","молоток","газонокосилк","лестниц","сварк","паркет","ламинат","плитка","рассад"],"gesund":["defibrillator"," defi "," aed ","medizin","cpap","beatmung","lowenstein","coughassist","respironics","inhalator","inhaliergerat","blutdruck","rollstuhl","rollator","krucken","pflegebett","horgerat","brille","massagegerat","sauerstoff","treppenlift","дефибриллятор","дефібрилятор","медицин","ингалятор","інгалятор","давлени","тонометр","инвалидн","интвалідн","костыл","милиц","очки","слухов"],"mode":["kleidung"," kleid ","kleider","jacke","mantel","hose","jeans","schuhe","stiefel","sneaker","pullover"," hemd"," t-shirt","tasche","handtasche","rucksack","schmuck","ohrring","halskette","armband","armbanduhr"," uhr "," gurtel"," mutze","anzug ","одежд","одяг","платье","плаття","сукн","куртк","пальто","джинс","штаны","штани","обувь","взуття","ботин","сапог","чобот","кроссовк","сумк","рюкзак","украшени","прикрас","кольцо","часы ","годинник"],"baby":["kinderwagen","buggy","kindersitz","autositz","babyschale","babybett","kinderbett","babykleidung","kinderkleidung","windeln","spielzeug","puppe","kuscheltier","wickeltisch","hochstuhl","laufrad","schulranzen"," lego ","коляск","візок","автокресл","автокрісл","детск","дитяч","игрушк","іграшк","пеленал","подгузник","кукл"],"sport":["hantel","fitness","laufband","heimtrainer","crosstrainer","fussball","tennis","tischtennis"," ski ","skier","snowboard","schlittschuh","inliner","zelt","camping","schlafsack","angel ","angelrute","kajak","schlauchboot","boxsack","yogamatte","sauna","гантел","тренажер","мяч","лыжи","лижі","сноуборд","коньки","ковзани","палатк","намет","удочк","вудк","велотренажер","спорт"],"hobby":["buch ","bucher","roman ","comic","brettspiel","gesellschaftsspiel","puzzle","munzen","briefmarken","sammlung","sammler","schallplatte","vinyl"," dvd ","blu-ray","gitarre","klavier","keyboard","geige","schlagzeug","modellbau","modelleisenbahn","gemalde","antik","книг","роман ","настольн","настільн","монет","марки ","коллекц","колекц","пластинк","гитар","гітар","пианино","піаніно","картин","антиквар"],"tier":["hundebett","hundeleine","hundefutter","katzenbaum","katzenklo","katzenfutter","aquarium","terrarium","kafig","transportbox","tierbedarf","halsband","sattel ","вольер","аквариум","акваріум","когтеточк","клетк","поводок","корм для"],"gewerbe":["gastronomie","ladeneinrichtung","verkaufstheke","palette","restposten","gabelstapler","hubwagen","industrie","maschine ","gewerbe","lagerregal","registrierkasse","generator","notstrom","погрузчик","поддон","оборудован","обладнан","промышлен","станок","верстат","генератор"],"schenk":["zu verschenken","verschenke","geschenkt","kostenlos abzugeben","отдам даром","отдам бесплатно","даром ","віддам"]},"Dienste":{"umzug":["umzug","umzuge","transport","transporter","mobeltaxi","entrumpel","haushaltsauflosung","kurier","abholdienst","переезд","переїзд","перевоз","перевез","грузчик","вантажник","вывоз"],"handwerk":["renovier","streichen","tapezier","maler","fliesenleger","elektriker","klempner","handwerker","trockenbau","montage","montiere","aufbauen","mobelaufbau","bodenleger","reparatur ","repariere","ремонт","покрас","обои","электрик","електрик","сантехник","сантехнік","плиточник","сборк","маляр"],"kfz":["autoreparatur","auto reparatur","kfz-meister","kfz","reifenwechsel","olwechsel","bremsen wechsel","autoaufbereitung","fehlerspeicher","ремонт авто","ремонт машин","автомеханик","автомеханік","замена масла","шиномонтаж","диагностика авто"],"putzen":["putzen","putzhilfe","putzfrau","reinigung","reinigungskraft","fensterputz","haushaltshilfe","bugeln","уборк","уборщиц","прибиран","помощь по дому","мытье окон","глажк"],"garten":["gartenarbeit","gartenhilfe","gartner","rasen mahen","hecke","hecken","baumfall","baum fallen","laub ","winterdienst","schnee raumen","садовник","садівник","косить","покос","стрижка газон","работа в саду"],"pc":["computerhilfe","pc-hilfe","computer","laptop","webseite","website","homepage","programmier","handy reparatur","handyreparatur","displaytausch","datenrettung","wlan","компьютерн","комп’ютерн","сайт","программир","програмув","ремонт телефон","ремонт ноутбук"],"lernen":["nachhilfe","unterricht","sprachkurs","deutschkurs","lehrer","lehrerin","lernen","mathe","gitarrenunterricht","klavierunterricht","fahrstunden","coaching","репетитор","уроки","урок ","обучени","навчан","учител","вчител","немецк","німецьк","курсы","курси"],"pflege":["betreuung","babysitter","kinderbetreuung","seniorenbetreuung","pflege","begleitung","einkaufshilfe","einkaufen fur","gassi","hundesitter","tiersitter","alltagshilfe","няня","присмотр","догляд","уход за","сиделк","доглядальниц","выгул","вигул","сопровожд"],"amt":["ubersetz","dolmetsch","formular","antrag","antrage","behorde","jobcenter","steuererklarung","bewerbung","lebenslauf","перевод","переклад","переводчик","перекладач","анкет","документ","заявлени","заяв","резюме","налогов"],"event":["hochzeit","geburtstag"," dj ","musiker"," band ","fotograf","fotoshooting","videograf","catering","torte","kuchen backen","moderator","feier","partyzelt","свадьб","весілл","день рождени","фотограф","видеограф","відеограф","музыкант","диджей","торт","тамада","ведущ"]}};
+/* Kategorie aus dem Text erkennen: laeuft im Browser, nichts wird verschickt */
+function guessSub(txt,prefer,only){
+  var s=' '+String(txt||'').toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/ё/g,'е').replace(/['ʼ]/g,'’').replace(/[^0-9a-zа-яіїєґ’\-]+/g,' ')+' ',best=null,bs=0;
+  Object.keys(KW).forEach(function(c){if(only&&c!==only)return;Object.keys(KW[c]).forEach(function(k){
+    var sc=0;KW[c][k].forEach(function(w){var i=s.indexOf(w);if(i>=0){var v=w.trim().length+(i<60?2:0);if(k==='schenk')v+=20;if(v>sc)sc=v}});
+    if(sc&&c===prefer)sc+=4;
+    if(sc>bs){bs=sc;best=[c,k]}
+  })});
+  return best;
+}
+function autoSub(){
+  if(!SUBS[draft.cat]||draft.subMan)return;
+  var g=guessSub(draft.text,draft.cat,draft.edit?draft.cat:null);
+  if(g){draft.cat=g[0];draft.sub=g[1]}else draft.sub='sonst';
+  var e=$('psub');if(e){e.value=draft.cat+'|'+draft.sub;$('psubn').textContent=draft.text.trim().length<4?t('sub_wait'):t('sub_auto')}
+}
+function pickSub(v){var x=v.split('|');draft.cat=x[0];draft.sub=x[1];draft.subMan=true;$('psubn').textContent=t('sub_man')}
+function subPicker(){
+  var cs=draft.edit?[draft.cat]:['Waren','Dienste'];
+  return '<select class="in" id="psub" onchange="pickSub(this.value)">'+cs.map(function(c){return '<optgroup label="'+esc(t(CATKEY[c]))+'">'+SUBS[c].map(function(x){return '<option value="'+c+'|'+x[0]+'"'+(draft.cat===c&&draft.sub===x[0]?' selected':'')+'>'+x[1]+' '+esc(subName(x))+'</option>'}).join('')+'</optgroup>'}).join('')+'</select><p class="small" id="psubn" style="margin-top:6px">'+esc(draft.subMan?t('sub_man'):(draft.text||'').trim().length<4?t('sub_wait'):t('sub_auto'))+'</p>';
+}
 function seg(key,opts){return '<div class="seg">'+opts.map(function(o){return '<button class="'+(draft[key]===o[0]?'on':'')+'" onclick="draft.'+key+'=\''+o[0]+'\';renderPost()">'+esc(o[1])+'</button>'}).join('')+'</div>'}
-function segCat(){return '<div class="seg">'+CATS.map(function(c,i){return '<button class="'+(draft.cat===c?'on':'')+'" onclick="draft.cat=CATS['+i+'];renderPost()">'+esc(t(CATKEY[c]))+'</button>'}).join('')+'</div>'}
+function segCat(){return '<div class="seg">'+CATS.map(function(c,i){return '<button class="'+(draft.cat===c?'on':'')+'" onclick="if(draft.cat!==CATS['+i+']){draft.sub=\'\';draft.subMan=false}draft.cat=CATS['+i+'];renderPost()">'+esc(t(CATKEY[c]))+'</button>'}).join('')+'</div>'}
 function yearOpts(){var y=new Date().getFullYear(),h='<option value="">'+esc(t('age_pick'))+'</option>';for(var i=y-19;i>=y-90;i--)h+='<option'+(String(i)===String(draft.year)?' selected':'')+'>'+i+'</option>';return h}
 function segFin(){var v=draft.fin;return '<div class="seg"><button class="'+(v===false?'on':'')+'" onclick="draft.fin=false;renderPost()">'+esc(t('p_fin_n'))+'</button><button class="'+(v===true?'on':'')+'" onclick="draft.fin=true;renderPost()">'+esc(t('p_fin_y'))+'</button></div><p class="small" style="margin-top:6px">'+esc(t('p_fin_note'))+'</p>'}
 function segTags(){return '<div class="seg">'+TAGK.map(function(k){var on=draft.tags.indexOf(k)>=0;return '<button class="'+(on?'on':'')+'" onclick="toggleTag(\''+k+'\')">'+esc(t('t_'+k))+'</button>'}).join('')+'</div>'}
@@ -600,7 +632,8 @@ function renderPost(){
   }
   if(step===2){
     h+='<h2>'+esc(t('p_text_t'))+'</h2><p class="lead">'+esc(t('p_text_l'))+'</p>';
-    h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value">'+esc(draft.text||'')+'</textarea>';
+    h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>';
+    if(SUBS[draft.cat]){autoSub();h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()}
     h+='<label class="f">'+esc(t('p_region'))+'</label><select class="in" onchange="draft.city=this.value">'+CITIES.map(function(c){return '<option'+(c.n===draft.city?' selected':'')+'>'+esc(c.n)+'</option>'}).join('')+'</select>';
     h+='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
     h+='<div class="foot"><button class="btn ghost" onclick="step=1;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
@@ -619,7 +652,7 @@ function renderPost(){
   }
   if(step===4){
     var pp=isPeople(draft.cat);
-    var a={id:0,cat:draft.cat,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,pv:(draft.photos||[]),photos:(draft.old||[]),fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
+    var a={id:0,cat:draft.cat,sub:draft.sub,nick:draft.nick,g:pp?draft.g:'',want:pp?draft.want:null,age:pp?new Date().getFullYear()-parseInt(draft.year,10):null,kind:pp?'biete':draft.kind,tags:pp?draft.tags:[],city:draft.city,km:0,ver:draft.reply==='mail',text:draft.text,pv:(draft.photos||[]),photos:(draft.old||[]),fin:draft.cat===ADULT?draft.fin:null,expires:Math.floor(Date.now()/1000)+86400*draft.days,status:'ok'};
     h+='<h2>'+esc(t('p_prev_t'))+'</h2><p class="lead">'+esc(t('p_prev_l'))+'</p><div class="prev">'+card(a,true).replace(/<div class="act">.*<\/div><\/div>$/,'</div>')+'</div>';
     h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t('p_consent'))+'</label>';
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
@@ -669,10 +702,10 @@ function nextPost(){
 }
 function publish(){
   $('pub').disabled=true;var pp=isPeople(draft.cat);
-  api('post',{cat:draft.cat,kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,photos:draft.photos||[],keep_photos:draft.old||[],consent:true}).then(function(r){
+  api('post',{cat:draft.cat,sub:SUBS[draft.cat]?draft.sub:'',kind:draft.kind,g:pp?draft.g:'',want:pp?draft.want:'',byear:pp?+draft.year:0,tags:pp?draft.tags:[],city:draft.city,text:draft.text.trim(),nick:draft.nick,fin:draft.fin,reply_mode:draft.reply,days:draft.days,edit_id:draft.edit||0,photos:draft.photos||[],keep_photos:draft.old||[],consent:true}).then(function(r){
     if(!r.ok){$('pub').disabled=false;toast(r.error);if(r.need_adult){fillYears();openO('o-age')}return}
     closeO('o-post');$('region').value=draft.city;
-    tab=draft.cat===ADULT?ADULT:'';kind='';
+    tab=draft.cat===ADULT?ADULT:'';kind='';fSub='';
     renderTabs();loadList();loadMe();
     toast(r.pending?t('ph_pending'):(draft.edit?t('edited'):(draft.reply==='site'?t('p_done_site'):t('p_done_mail'))));
   });

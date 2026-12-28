@@ -212,7 +212,7 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
   $seller = q('SELECT verified FROM users WHERE id=?', [$a['user_id']])->fetch();
   $by = (int)$a['byear'];
   return [
-    'id'=>(int)$a['id'], 'cat'=>$a['cat'], 'nick'=>$a['nick'], 'g'=>$a['g'], 'want'=>$a['want'], 'age'=>$by > 0 ? age_of($by) : null,
+    'id'=>(int)$a['id'], 'cat'=>$a['cat'], 'sub'=>(string)($a['sub'] ?? ''), 'nick'=>$a['nick'], 'g'=>$a['g'], 'want'=>$a['want'], 'age'=>$by > 0 ? age_of($by) : null,
     'kind'=>$a['kind'] ?? 'biete', 'tags'=>array_values(array_filter(explode(',', (string)($a['tags'] ?? '')))),
     'city'=>$a['city'], 'km'=>$viewCity !== '' ? dist_km($viewCity, $a['city']) : 0,
     'ver'=>$seller && (int)$seller['verified'] === 1, 'text'=>$a['text'],
@@ -243,6 +243,15 @@ function search_match(string $hay, string $query): bool {
 
 /* ---------- Fotos ---------- */
 const MAX_PHOTOS = 10;
+const SUBS = [
+  'Waren' => ['auto'=>'Auto, Rad & Teile', 'elek'=>'Elektronik & Handy', 'moebel'=>'Möbel & Haushalt', 'werk'=>'Werkzeug & Garten', 'gesund'=>'Gesundheit & Medizintechnik', 'mode'=>'Kleidung & Schmuck', 'baby'=>'Baby & Kind', 'sport'=>'Sport & Freizeit', 'hobby'=>'Bücher, Spiele & Sammeln', 'tier'=>'Tierbedarf', 'gewerbe'=>'Gewerbe & Maschinen', 'schenk'=>'Zu verschenken', 'sonst'=>'Sonstiges'],
+  'Dienste' => ['umzug'=>'Umzug & Transport', 'handwerk'=>'Handwerk & Renovierung', 'kfz'=>'Auto-Reparatur', 'putzen'=>'Reinigung & Haushalt', 'garten'=>'Gartenarbeit', 'pc'=>'Computer & Handy-Hilfe', 'lernen'=>'Unterricht & Sprachen', 'pflege'=>'Betreuung & Hilfe', 'amt'=>'Übersetzen & Formulare', 'event'=>'Feiern, Musik & Foto', 'sonst'=>'Sonstiges'],
+];
+function ensure_sub(): void {
+  static $done = false; if ($done) return; $done = true;
+  try { q('SELECT sub FROM ads LIMIT 1')->fetch(); }
+  catch (Throwable $e) { try { db()->exec("ALTER TABLE ads ADD COLUMN sub VARCHAR(12) NOT NULL DEFAULT ''"); } catch (Throwable $e2) { /* schon da */ } }
+}
 function ensure_adphotos(): void {
   static $done = false; if ($done) return; $done = true;
   $my = cfg('driver','mysql') !== 'sqlite';

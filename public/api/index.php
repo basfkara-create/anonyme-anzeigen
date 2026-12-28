@@ -59,7 +59,10 @@ function act_list(): void {
   if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
   $sql = "SELECT * FROM ads WHERE status='ok' AND expires>?";
   $p = [time()];
-  if ($cat !== '' && in_array($cat, CATS, true)) { $sql .= ' AND cat=?'; $p[] = $cat; }
+  if ($cat !== '' && in_array($cat, CATS, true)) { $sql .= ' AND cat=?'; $p[] = $cat;
+    $sb = (string)($_GET['sub'] ?? '');
+    if (isset(SUBS[$cat][$sb])) { ensure_sub(); if ($sb === 'sonst') $sql .= " AND (sub='sonst' OR sub='')"; else { $sql .= ' AND sub=?'; $p[] = $sb; } }
+  }
   elseif (!adult_ok()) { $sql .= ' AND cat<>?'; $p[] = ADULT_CAT; }  // "Alle" zeigt 18+ nur nach Bestätigung
   if (in_array($kind, ['biete','suche'], true) && $cat !== ADULT_CAT) { $sql .= ' AND kind=?'; $p[] = $kind; }
   if ($nofin) $sql .= ' AND (fin IS NULL OR fin=0)';
@@ -72,7 +75,7 @@ function act_list(): void {
   foreach ($rows as $r) {
     $mine = $u && (int)$r['user_id'] === (int)$u['id'];
     if ($qs !== '' && !$mine) {
-      $hay = norm($r['nick'].' '.$r['text'].' '.$r['city'].' '.$r['cat'].' '.($r['tags'] ?? ''));
+      $hay = norm($r['nick'].' '.$r['text'].' '.$r['city'].' '.$r['cat'].' '.(SUBS[$r['cat']][$r['sub'] ?? ''] ?? '').' '.($r['tags'] ?? ''));
       if (!search_match($hay, $qs)) continue;
     }
     $cands[] = [$r, dist_km($city, $r['city']), $mine];
@@ -145,7 +148,8 @@ function act_post(): void {
     if (($b['cat'] ?? '') !== $old['cat']) fail('Die Kategorie kann nicht geändert werden.');
   }
   $cat = (string)($b['cat'] ?? ''); if (!in_array($cat, CATS, true)) fail('Kategorie fehlt.');
-  ensure_adphotos();
+  ensure_adphotos(); ensure_sub();
+  $sub = ''; if (isset(SUBS[$cat])) { $sub = (string)($b['sub'] ?? ''); if (!isset(SUBS[$cat][$sub])) fail('Bitte eine Unterkategorie wählen.'); }
   if ($cat === ADULT_CAT && !adult_ok()) fail('Altersbestätigung nötig', 403, ['need_adult'=>true]);
   if (empty($b['consent'])) fail('Bitte bestätige die Veröffentlichung.');
   $people = ($cat === ADULT_CAT || $cat === WALK_CAT);   // nur hier sind Angaben zur Person nötig
@@ -176,11 +180,11 @@ function act_post(): void {
   $newp = array_values(array_filter((array)($b['photos'] ?? []), 'is_string'));
   if (count($keep) + count($newp) > MAX_PHOTOS) fail('Höchstens '.MAX_PHOTOS.' Fotos pro Anzeige.');
   $proc = [];
-  foreach ($newp as $p64) { rate('adphoto', 60, 3600); $full = photo_process($p64); $proc[] = [base64_encode($full), base64_encode(photo_thumb($full))]; }
+  foreach ($newp as $p64) { rate('adphoto', 400, 3600); $full = photo_process($p64); $proc[] = [base64_encode($full), base64_encode(photo_thumb($full))]; }
   $pending = $proc && ($cat === ADULT_CAT || cfg('photo_premod', true));
   if ($old) {
-    q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=? WHERE id=?',
-      [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$old['id']]);
+    q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=?,sub=? WHERE id=?',
+      [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$old['id']]);
     if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$old['id']]); else q('DELETE FROM adphotos WHERE ad_id=?', [$old['id']]);
     save_photos((int)$old['id'], $proc, count($keep));
     if ($pending) q("UPDATE ads SET status='hidden' WHERE id=?", [$old['id']]);
@@ -189,8 +193,8 @@ function act_post(): void {
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));
   $today = q('SELECT COUNT(*) FROM ads WHERE user_id=? AND created>? AND status<>?', [$u['id'], time() - 86400, 'del'])->fetchColumn();
   if ((int)$today >= $lim['perDay']) fail('Du hast dein Tageslimit erreicht ('.$lim['perDay'].' Anzeige'.($lim['perDay']>1?'n':'').'/Tag). Mit bestätigter E-Mail sind mehr möglich.', 429);
-  q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
-    [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags]);
+  q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags,sub) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)',
+    [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub]);
   $newId = lastid(); save_photos($newId, $proc, 0);
   out(['ok'=>true,'id'=>$newId,'pending'=>(bool)$pending]);
 }
