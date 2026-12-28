@@ -422,7 +422,7 @@ function card(a,isMine){
   var sub=[];
   if(person){sub.push(gl(a.g)+(a.age?', '+a.age:''));if(a.want)sub.push(t('seeks',t('s_'+a.want)))}
   sub.push(a.city);sub.push(a.km?t('km',a.km):t('here'));
-  var tags='<span class="tag time">'+esc(leftLabel(a.expires))+'</span><span class="tag">'+esc(t(CATKEY[a.cat]||'c_all'))+'</span>';
+  var tags='<span class="tag time">⏳ '+esc(leftLabel(a.expires))+'</span>';
   if(!person)tags+='<span class="tag '+(a.kind==='suche'?'ks':'kb')+'">'+esc(a.kind==='suche'?t('k_suche'):t('k_biete'))+'</span>';
   tags+=tagChips(a);
   if(a.status==='hidden')tags+='<span class="tag fin">'+esc(t('checking'))+'</span>';
