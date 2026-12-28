@@ -21,6 +21,8 @@ try {
     case 'sys_delete': need_post(); act_sys_delete();
     case 'img':     act_img();
     case 'adimg':   act_adimg();
+    case 'fav':     need_post(); act_fav();
+    case 'view':    need_post(); act_view();
     case 'report':  need_post(); act_report();
     case 'email_start':  need_post(); act_email_start();
     case 'email_verify': need_post(); act_email_verify();
@@ -119,11 +121,38 @@ function unread_total(array $u): int {
 }
 function act_me(): void {
   $u = user(false);
-  if (!$u) out(['ok'=>true,'status'=>'anon','ads'=>[],'unread'=>0,'adult'=>adult_ok(),'limits'=>['maxDays'=>3,'perDay'=>20]]);
+  if (!$u) out(['ok'=>true,'status'=>'anon','ads'=>[],'favs'=>[],'unread'=>0,'adult'=>adult_ok(),'limits'=>['maxDays'=>3,'perDay'=>20]]);
   $ads = q("SELECT * FROM ads WHERE user_id=? AND expires>? AND status<>'del' ORDER BY created DESC", [$u['id'], time() - 86400*3])->fetchAll();
   out(['ok'=>true,'status'=>(int)$u['verified'] === 1 ? 'verified' : 'anon','email'=>$u['email'] ? preg_replace('/(^.).*(@.*$)/', '$1***$2', $u['email']) : null,
-       'ads'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), $ads), 'adult'=>adult_ok(),
+       'ads'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), $ads), 'favs'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), fav_ads((int)$u['id'])), 'adult'=>adult_ok(),
        'trusted'=>trusted((int)$u['id']), 'limits'=>limits($u), 'unread'=>unread_total($u)]);
+}
+/** Gemerkte Anzeigen, die noch online sind */
+function fav_ads(int $uid): array {
+  ensure_fav();
+  return q("SELECT a.* FROM favs f JOIN ads a ON a.id=f.ad_id WHERE f.user_id=? AND a.user_id<>? AND a.status='ok' AND a.expires>?".(adult_ok() ? '' : " AND a.cat<>'".ADULT_CAT."'").' ORDER BY f.created DESC, f.ad_id DESC LIMIT 100', [$uid, $uid, time()])->fetchAll();
+}
+function live_ad(int $id): array {
+  $a = q("SELECT id, user_id, cat FROM ads WHERE id=? AND status='ok' AND expires>?", [$id, time()])->fetch();
+  if (!$a || ($a['cat'] === ADULT_CAT && !adult_ok())) fail('Anzeige nicht gefunden.', 404);
+  return $a;
+}
+function act_fav(): void {
+  $u = need_user(); rate('fav', 200, 3600); ensure_fav(); $id = (int)(body()['id'] ?? 0);
+  if (empty(body()['on'])) { q('DELETE FROM favs WHERE user_id=? AND ad_id=?', [$u['id'], $id]); out(['ok'=>true]); }
+  $a = live_ad($id); if ((int)$a['user_id'] === (int)$u['id']) fail('Das ist deine eigene Anzeige.');
+  try { q('INSERT INTO favs (user_id,ad_id,created) VALUES (?,?,?)', [$u['id'], $id, time()]); } catch (Throwable $e) { /* schon gemerkt */ }
+  out(['ok'=>true]);
+}
+/** Aufruf zaehlen: pro Anschluss und Anzeige einmal am Tag, eigene nie. Gespeichert wird nur die Zahl */
+function act_view(): void {
+  ensure_fav(); $a = live_ad((int)(body()['id'] ?? 0)); $u = user(false);
+  if (!$u || (int)$a['user_id'] !== (int)$u['id']) {
+    $d = intdiv(time(), 86400);
+    try { q('INSERT INTO rate (k,n,exp) VALUES (?,1,?)', ['v:'.$a['id'].':'.ip_hash().':'.$d, ($d + 2) * 86400]); q('UPDATE ads SET views=views+1 WHERE id=?', [$a['id']]); }
+    catch (Throwable $e) { /* heute schon gezaehlt */ }
+  }
+  out(['ok'=>true]);
 }
 function limits(array $u): array {
   $v = (int)$u['verified'] === 1;
@@ -494,7 +523,9 @@ function merge_user(int $from, int $to): void {
   ensure_push(); q("UPDATE push SET user_id=? WHERE user_id=? AND kind='user'", [$to, $from]);
   ensure_trust(); $tr = (int)q('SELECT trust FROM users WHERE id=?', [$from])->fetchColumn();
   if ($tr) { q('UPDATE users SET trust=trust+? WHERE id=?', [$tr, $to]); q('UPDATE users SET trust=0 WHERE id=?', [$from]); }
-  q('UPDATE ads SET user_id=? WHERE user_id=?', [$to, $from]);
+  q('UPDATE ads SET user_id=? WHERE user_id=?', [$to, $from]); ensure_fav();
+  foreach (q('SELECT ad_id FROM favs WHERE user_id=?', [$from])->fetchAll(PDO::FETCH_COLUMN) as $f) { try { q('UPDATE favs SET user_id=? WHERE user_id=? AND ad_id=?', [$to, $from, $f]); } catch (Throwable $e) { /* im Konto schon gemerkt */ } }
+  q('DELETE FROM favs WHERE user_id=? OR (user_id=? AND ad_id IN (SELECT id FROM ads WHERE user_id=?))', [$from, $to, $to]);
   foreach (q('SELECT id, buyer_id, seller_id FROM threads WHERE buyer_id=? OR seller_id=?', [$from, $from])->fetchAll() as $th) {
     $col = (int)$th['buyer_id'] === $from ? 'buyer_id' : 'seller_id';
     $other = (int)($col === 'buyer_id' ? $th['seller_id'] : $th['buyer_id']);

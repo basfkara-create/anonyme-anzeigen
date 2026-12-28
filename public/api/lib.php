@@ -221,6 +221,21 @@ function send_mail(string $to, string $subject, string $text): bool {
   return (bool)@mail($to, '=?UTF-8?B?'.base64_encode($subject).'?=', $text, $h);
 }
 function age_of(int $byear): int { return (int)date('Y') - $byear; }
+function ensure_fav(): void {
+  static $done = false; if ($done) return; $done = true;
+  try { q('SELECT views FROM ads LIMIT 1')->fetch(); }
+  catch (Throwable $e) { try { db()->exec('ALTER TABLE ads ADD COLUMN views INT NOT NULL DEFAULT 0'); } catch (Throwable $e2) { /* schon da */ } }
+  try { q('SELECT 1 FROM favs LIMIT 1')->fetch(); }
+  catch (Throwable $e) {
+    try { db()->exec('CREATE TABLE IF NOT EXISTS favs (user_id INT NOT NULL, ad_id INT NOT NULL, created INT NOT NULL, PRIMARY KEY (user_id, ad_id))'); db()->exec('CREATE INDEX favs_ad ON favs (ad_id)'); } catch (Throwable $e2) { /* schon da */ }
+  }
+}
+function fav_ids(int $uid): array { static $c = []; ensure_fav(); return $c[$uid] ??= array_flip(array_map('intval', q('SELECT ad_id FROM favs WHERE user_id=?', [$uid])->fetchAll(PDO::FETCH_COLUMN))); }
+/** Zahlen nur fuer den Verkaeufer */
+function fav_stat(int $id): array {
+  ensure_fav(); $r = q('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN created>? THEN 1 ELSE 0 END),0) AS d FROM favs WHERE ad_id=?', [time() - 86400, $id])->fetch();
+  return ['views'=>(int)q('SELECT views FROM ads WHERE id=?', [$id])->fetchColumn(), 'favs'=>(int)$r['n'], 'fav24'=>(int)$r['d']];
+}
 function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array {
   ensure_adphotos(); $own = $viewerId !== null && (int)$a['user_id'] === $viewerId;
   $seller = q('SELECT verified FROM users WHERE id=?', [$a['user_id']])->fetch();
@@ -233,7 +248,7 @@ function ad_view(array $a, string $viewCity = '', ?int $viewerId = null): array 
     'fin'=>$a['fin'] === null ? null : ((int)$a['fin'] === 1), 'expires'=>(int)$a['expires'], 'created'=>(int)$a['created'],
     'photos'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=?'.($own ? '' : ' AND ok=1').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN)),
     'boost'=>(int)($a['boost'] ?? 0), 'mine'=>$viewerId !== null && (int)$a['user_id'] === $viewerId, 'status'=>$a['status'],
-  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode'], 'note'=>(string)($a['note'] ?? ''), 'pend'=>(int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0', [$a['id']])->fetchColumn()] : []);
+  ] + (($viewerId !== null && (int)$a['user_id'] === $viewerId) ? ['byear'=>$by, 'reply_mode'=>$a['reply_mode'], 'note'=>(string)($a['note'] ?? ''), 'pend'=>(int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=? AND ok=0', [$a['id']])->fetchColumn()] + fav_stat((int)$a['id']) : ['fav'=>$viewerId !== null && isset(fav_ids($viewerId)[(int)$a['id']])]);
 }
 
 /* ---------- Suche ---------- */
@@ -526,6 +541,7 @@ function purge(): void {
   // Fotos aelter als photo_keep_days loeschen (ausser als Beleg einer Meldung gesichert)
   q('DELETE FROM photos WHERE created<? AND keep=0', [$now - 86400 * (int)cfg('photo_keep_days', 90)]);
   q('DELETE FROM sysmsg WHERE created<?', [$now - 86400 * 90]);
+  ensure_fav(); q("DELETE FROM favs WHERE ad_id NOT IN (SELECT id FROM ads WHERE status<>'del')");
   // Abgelaufene Anzeigen nach 30 Tagen loeschen, ausser sie haben offene Meldungen
   $old = q("SELECT id FROM ads WHERE expires<? AND id NOT IN (SELECT ad_id FROM reports WHERE status='open')", [$now - 86400*30])->fetchAll(PDO::FETCH_COLUMN);
   foreach ($old as $id) {
