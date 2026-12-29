@@ -12,7 +12,7 @@ function ensure_deals(): void {
     try { db()->exec("CREATE TABLE IF NOT EXISTS deals (id $pk, kind VARCHAR(6) NOT NULL, ad_id INT NOT NULL, seller_id INT NOT NULL, buyer_id INT NOT NULL, created INT NOT NULL, ans INT NOT NULL DEFAULT 0, ans_at INT NOT NULL DEFAULT 0, sus INT NOT NULL DEFAULT 0, sip VARCHAR(32), UNIQUE (seller_id, buyer_id, kind))"); }
     catch (Throwable $e2) { /* schon da */ }
   }
-  foreach (['echt', 'renewed', 'resv'] as $c) {
+  foreach (['echt', 'renewed', 'resv', 'unseen'] as $c) {
     try { q("SELECT $c FROM ads LIMIT 1")->fetch(); }
     catch (Throwable $e) { try { db()->exec("ALTER TABLE ads ADD COLUMN $c INT NOT NULL DEFAULT 0"); } catch (Throwable $e2) { /* schon da */ } }
   }

@@ -234,7 +234,7 @@ function act_post(): void {
   $pending = $proc && ($cat === ADULT_CAT || (cfg('photo_premod', true) && !trusted((int)$u['id'])));
   if ($old) {
     $oid = (int)$old['id'];
-    if ($old['status'] === 'ok' && empty($old['snap'])) snap_save($oid);   // erster Vergleichsstand
+    if ($old['status'] === 'ok' && empty($old['snap'])) snap_save($oid, false);   // erster Vergleichsstand
     q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=?,sub=?,price=?,vb=? WHERE id=?',
       [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$price,$vb,$oid]);
     if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$oid]); else q('DELETE FROM adphotos WHERE ad_id=?', [$oid]);
@@ -253,6 +253,7 @@ function act_post(): void {
   q('INSERT INTO ads (user_id,cat,nick,g,want,byear,city,text,fin,created,expires,status,reply_mode,ip_hash,consent,kind,tags,sub,price,vb) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)',
     [$u['id'],$cat,$nick,$g,$want,$byear,$city,$text,$fin,time(),time()+86400*$days,$pending || $sus !== '' ? 'hidden' : 'ok',$mode,ip_hash(),$kind,$tags,$sub,$price,$vb]);
   $newId = lastid(); set_echt((int)$newId, $cat, $b); if ($sus !== '') q('UPDATE ads SET sus=? WHERE id=?', [mb_substr($sus, 0, 60), $newId]);
+  if (!$pending && $sus === '') q('UPDATE ads SET unseen=1 WHERE id=?', [$newId]);
   photo_order([], save_photos($newId, $proc, 0, !$pending), (array)($b['order'] ?? [])); ping_safe((int)$newId, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : 'Neue Anzeige');
   out(['ok'=>true,'id'=>$newId,'pending'=>$pending || $sus !== '','check'=>$sus !== '']);
 }
@@ -327,7 +328,7 @@ function act_adm_act(): void {
   rate('admact', 120, 3600); $b = body(); $a = adm_ad('act', (string)($b['k'] ?? ''));
   if (!$a) fail('Die Anzeige wurde inzwischen geändert oder schon erledigt. Antippen zum Ansehen.', 409);
   if (($b['do'] ?? '') === 'ok') { $rp = n_rep((int)$a['id']); approve_ad((int)$a['id'], (int)explode('-', ad_mark($a))[1]); out(['ok'=>true, 'msg'=>$rp ? '✓ In Ordnung, ist online' : '✓ Erlaubt, ist online']); }
-  if (($b['do'] ?? '') === 'no' && ($a['status'] === 'hidden' || text_new($a) || n_rep((int)$a['id']))) { return_ad((int)$a['id'], ''); out(['ok'=>true, 'msg'=>$a['status'] === 'hidden' ? '✕ Abgelehnt, bleibt unsichtbar' : '✕ Abgelehnt, nicht mehr sichtbar']); }
+  if (($b['do'] ?? '') === 'no' && ($a['status'] === 'hidden' || text_new($a) || n_rep((int)$a['id']) || !empty($a['unseen']))) { return_ad((int)$a['id'], ''); out(['ok'=>true, 'msg'=>$a['status'] === 'hidden' ? '✕ Abgelehnt, bleibt unsichtbar' : '✕ Abgelehnt, nicht mehr sichtbar']); }
   fail('Unbekannte Aktion', 400);
 }
 /* Alle zu pruefenden Fotos in einem Bild (2:1), damit nichts ungesehen freigegeben wird */

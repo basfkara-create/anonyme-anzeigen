@@ -341,7 +341,7 @@ function ad_state(int $id): array {
   return ['text'=>$a['text'], 'price'=>price_txt($a), 'cat'=>SUBS[$a['cat']][$a['sub'] ?? ''] ?? '', 'city'=>$a['city'], 'nick'=>$a['nick'],
     'ph'=>array_map('intval', q('SELECT id FROM adphotos WHERE ad_id=? ORDER BY pos, id', [$id])->fetchAll(PDO::FETCH_COLUMN))];
 }
-function snap_save(int $id): void { q('UPDATE ads SET snap=?, chg=0 WHERE id=?', [json_encode(ad_state($id), JSON_UNESCAPED_UNICODE), $id]); }
+function snap_save(int $id, bool $seen = true): void { ensure_deals(); if ($seen) q('UPDATE ads SET unseen=0 WHERE id=?', [$id]); q('UPDATE ads SET snap=?, chg=0 WHERE id=?', [json_encode(ad_state($id), JSON_UNESCAPED_UNICODE), $id]); }
 /** Wortweiser Vergleich, gibt fertiges HTML: Neues rot, Entferntes grau durchgestrichen */
 function word_diff(string $old, string $new): string {
   $a = preg_split('/(\s+)/u', $old, -1, PREG_SPLIT_NO_EMPTY); $b = preg_split('/(\s+)/u', $new, -1, PREG_SPLIT_NO_EMPTY);
@@ -478,13 +478,14 @@ function auto_hidden(int $id): int {
 }
 /** Zurueckgeben: unsichtbar, Nutzer soll aendern */
 function return_ad(int $id, string $why): void {
+  ensure_deals();
   if ($why === '') $why = 'Bitte prüfe Text und Fotos deiner Anzeige.';
   q("UPDATE ads SET status='hidden', note=? WHERE id=? AND status<>'del'", [$why, $id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]);
   if (!q('SELECT snap FROM ads WHERE id=?', [$id])->fetchColumn()) snap_save($id);
-  tell_owner($id, 'ad_fix', $why);
+  q('UPDATE ads SET unseen=0 WHERE id=?', [$id]); tell_owner($id, 'ad_fix', $why);
 }
 /** Stand der Anzeige, auf den sich eine Mitteilung bezieht: aendert er sich, gelten ihre Knoepfe nicht mehr */
-function ad_mark(array $a): string { return (int)$a['id'].'-'.(int)q('SELECT MAX(id) FROM adphotos WHERE ad_id=?', [$a['id']])->fetchColumn().'-'.substr(hash('sha256', $a['text'].'|'.($a['price'] ?? '').'|'.$a['status'].'|'.n_rep((int)$a['id'])), 0, 12); }
+function ad_mark(array $a): string { return (int)$a['id'].'-'.(int)q('SELECT MAX(id) FROM adphotos WHERE ad_id=?', [$a['id']])->fetchColumn().'-'.substr(hash('sha256', $a['text'].'|'.($a['price'] ?? '').'|'.$a['status'].'|'.n_rep((int)$a['id']).'|'.(int)($a['unseen'] ?? 0)), 0, 12); }
 function n_rep(int $id): int { return (int)q("SELECT COUNT(*) FROM reports WHERE ad_id=? AND status='open'", [$id])->fetchColumn(); }
 function admin_ping(int $adId, string $what): void {
   $pa = q('SELECT * FROM ads WHERE id=?', [$adId])->fetch(); if (!$pa) return;
@@ -517,7 +518,8 @@ function admin_note(array $a, string $what, bool $wait): array {
   $new = q('SELECT id FROM adphotos WHERE ad_id=?'.($a['status'] === 'ok' ? ' AND ok=0' : '').' ORDER BY pos, id', [$a['id']])->fetchAll(PDO::FETCH_COLUMN);
   $txt = preg_replace('/\s+/u', ' ', $a['text']); $pt = price_txt($a); $tn = text_new($a); $mx = $tn ? 200 : 300; $long = mb_strlen($txt) > $mx;
   $x = []; if ($new) $x['i'] = 'api/index.php?a=collage&t='.rawurlencode(adm_sign('pic-'.ad_mark($a), 2 * 86400));
-  if ($wait || $tn) { $x['k'] = adm_sign('act-'.ad_mark($a), 2 * 86400); $x['n'] = $a['status'] === 'hidden' || $tn ? 1 : 0; }   // n: Ablehnen moeglich
+  $un = !empty($a['unseen']);   // ohne Vorpruefung online gegangen: trotzdem gleich entscheiden koennen
+  if ($wait || $tn || $un) { $x['k'] = adm_sign('act-'.ad_mark($a), 2 * 86400); $x['n'] = $a['status'] === 'hidden' || $tn || $un ? 1 : 0; }   // n: Ablehnen moeglich
   return [$what.($wait || $tn ? '' : ' ist online'), ($pt !== '' ? $pt.' · ' : '').$a['city'].(count($new) ? ' · '.count($new).' Foto(s)' : '')."\n".($tn && $tn['neu'] !== '' ? 'Neu: '.$tn['neu']."\n" : '').($tn && $tn['weg'] !== '' ? 'Weg: '.$tn['weg']."\n" : '').mb_substr($txt, 0, $mx).($long ? ' … (gekürzt, bitte antippen)' : ''), $x];
 }
 /** Mitteilung zu einer Beschwerde: gelbes Dreieck, Gruende, alle Fotos, Knoepfe In Ordnung / Ausblenden */
