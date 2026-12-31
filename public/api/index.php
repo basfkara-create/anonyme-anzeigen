@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/lib.php';
 $a = $_GET['a'] ?? '';
+register_shutdown_function(fn() => load_note(is_string($a) ? $a : ''));
 try {
   purge_safe();
   switch ($a) {

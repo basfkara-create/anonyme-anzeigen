@@ -22,6 +22,10 @@ return [
   'ai_key'     => '',
   'ai_per_day' => 60,                    // Hoechstzahl Vorschlaege pro Tag fuer die ganze Seite (Kostenbremse)
 
+  // Grenzen fuer die Ampel im Admin (IONOS Standard-Datenbank: 2 GB, 18 Zugriffe; Performance-Datenbank: 5 GB, 40)
+  'db_max_mb'   => 2048,
+  'db_max_conn' => 18,
+
   'report_threshold' => 3,   // so viele verschiedene Meldungen verstecken eine Anzeige
   'ip_ban_days'      => 7,   // Standard-Dauer einer IP-Sperre (mobile Netze teilen IPs)
   'ip_keep_days'     => 30,  // danach wird der IP-Hash aus Anzeigen/Nutzern geloescht

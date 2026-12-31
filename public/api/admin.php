@@ -103,7 +103,7 @@ $('pbt').onclick=function(){
  if(on()){navigator.serviceWorker.getRegistration('../').then(function(r){return r&&r.pushManager.getSubscription()}).then(function(s){if(s)return send('push_off',{endpoint:s.endpoint})}).then(function(){save('0');show()});return}
  Notification.requestPermission().then(function(p){if(p!=='granted'){show();return}return sub().then(function(r){save(r.ok?'1':'0');show()})}).catch(function(e){$('pst').textContent='Geht in diesem Browser nicht ('+e.name+').'})};
 show();if(on())sub().catch(function(){});
-})()</script><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
+})()</script><?php try { echo health_html(); } catch (Throwable $e) { error_log('ampel: '.$e->getMessage()); } ?><div class=s><?php foreach ($st as $k=>$v) echo '<span><b>'.(int)$v.'</b> '.$h($k).'</span>'; ?></div>
 <div class=c id=weg style="display:none;background:#fff8e1;border-color:#e0a800">Diese Anzeige ist hier nicht mehr offen: schon erledigt, vom Nutzer gelöscht oder abgelaufen.</div>
 <script>function wegP(){var m=/^#(a\d+)$/.exec(location.hash);document.getElementById('weg').style.display=m&&!document.getElementById(m[1])?'block':'none'}addEventListener('DOMContentLoaded',wegP);addEventListener('hashchange',wegP)</script>
 <?php if (($kn = ai_note()) !== ''): ?><div class=c style="background:#fff8e1;border-color:#e0a800"><?=$h($kn)?></div><?php endif; ?>

@@ -4,3 +4,4 @@ public/api/data/
 *.sqlite3
 *.db
 .env
+public/api/dbfail.php

@@ -9,6 +9,7 @@ require_once __DIR__.'/push.php';
 require_once __DIR__.'/words.php';
 require_once __DIR__.'/deals.php';
 require_once __DIR__.'/ki.php';
+require_once __DIR__.'/health.php';
 const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
 const PER_PAGE = 20;
 const ADULT_CAT = 'Kennenlernen 18+';
@@ -36,10 +37,12 @@ function db(): PDO {
     $p = cfg('sqlite_path'); @mkdir(dirname($p), 0777, true);
     $pdo = new PDO('sqlite:'.$p);
   } else {
-    $pdo = new PDO('mysql:host='.cfg('db_host').';dbname='.cfg('db_name').';charset=utf8mb4', cfg('db_user'), cfg('db_pass'));
+    try { $pdo = new PDO('mysql:host='.cfg('db_host').';dbname='.cfg('db_name').';charset=utf8mb4', cfg('db_user'), cfg('db_pass')); }
+    catch (Throwable $e) { db_failed(); throw $e; }   // fuer die Ampel mitzaehlen
   }
   $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
   $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+  $GLOBALS['dbup'] = true;
   return $pdo;
 }
 function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }

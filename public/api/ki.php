@@ -121,7 +121,7 @@ function act_ai_voice(): void {
     $note($model, $code, $err); if ($code === 0 || $code === 401) break;
   }
   // Deutsch mit Akzent wird oft fuer eine andere Sprache gehalten ("Suche eine" -> "Сухой и"): dann zusaetzlich als Deutsch hoeren, die Text-KI waehlt die sinnvolle Fassung
-  $de = ''; if ($code === 200 && mb_strlen($heard) >= 6 && !in_array($spoken, ['german', 'de'], true)) { $x = ai_hear($model, $bin, $ext, 'de'); if ($x[0] === 200 && $x[1] !== $heard) $de = $x[1]; }
+  $de = ''; if ($code === 200 && mb_strlen($heard) >= 6 && !in_array($spoken, ['german', 'de'], true)) { $x = ai_hear($model, $bin, $ext, 'de'); if ($x[0] === 429) $x = ai_hear('whisper-large-v3-turbo', $bin, $ext, 'de'); if ($x[0] === 200 && $x[1] !== $heard) $de = $x[1]; }
   unset($bin);
   if ($code === 429) fail('Gerade nutzen viele die KI. Versuche es in einer Minute noch einmal oder schreibe den Text selbst.', 429, ['code'=>$code]);
   if ($code !== 200) fail('Der Vorschlag hat gerade nicht geklappt. Versuche es später noch einmal oder schreibe den Text selbst.', 502, ['code'=>$code]);

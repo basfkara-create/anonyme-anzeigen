@@ -7,6 +7,9 @@
 <Files "deals.php">
   Require all denied
 </Files>
+<FilesMatch "^(health|dbfail)\.php$">
+  Require all denied
+</FilesMatch>
 <Files "ki.php">
   Require all denied
 </Files>
