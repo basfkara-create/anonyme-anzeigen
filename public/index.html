@@ -1093,7 +1093,7 @@ function aiText(){
   api('ai_text',{photos:p,text:own}).then(function(r){
     AIB=false;
     if(d!==draft)return;
-    if(!r.ok)toast(r.error);
+    if(!r.ok)toast(r.error+(r.code!==undefined?' ('+r.code+')':''));
     else{d.aiOwn=own;d.ai=true;d.text=r.text;if(r.sub&&d.subMan!==true){d.cat='Waren';d.sub=r.sub;d.subMan='ai'}}
     if(step===2)renderPost();
   });
