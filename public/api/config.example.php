@@ -18,6 +18,10 @@ return [
   'smtp_pass'  => '',                    // Passwort des Postfachs mail_from (nur hier eintragen, nie im Chat)
   'debug'      => false,                 // true nur beim Testen (Code in Antwort + Log statt Mail)
 
+  // KI-Textvorschlag aus Fotos (Mistral). Leer = Funktion ist aus und unsichtbar. Schluessel nur hier eintragen, nie im Chat.
+  'ai_key'     => '',
+  'ai_per_day' => 200,                   // Hoechstzahl Vorschlaege pro Tag fuer die ganze Seite (Kostenbremse)
+
   'report_threshold' => 3,   // so viele verschiedene Meldungen verstecken eine Anzeige
   'ip_ban_days'      => 7,   // Standard-Dauer einer IP-Sperre (mobile Netze teilen IPs)
   'ip_keep_days'     => 30,  // danach wird der IP-Hash aus Anzeigen/Nutzern geloescht

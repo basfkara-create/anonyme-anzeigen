@@ -97,6 +97,7 @@ nav svg{width:22px;height:22px}
 label.f{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
 .in{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 12px;font-size:15px}
 textarea.in{min-height:96px;resize:vertical}
+.aib{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.aib .link{margin:0;padding:8px 4px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;cursor:pointer;font-size:14px}
 .seg button.on{border-color:var(--acc);background:#e6f4f2;color:var(--acc2);font-weight:700}
@@ -828,7 +829,7 @@ function autoSub(){
 function pickSub(v){setTimeout(priceShow,0);var x=v.split('|');draft.cat=x[0];draft.sub=x[1];draft.subMan=true;$('psubn').textContent=t('sub_man')}
 function subPicker(){
   var cs=draft.edit?[draft.cat]:['Waren','Dienste'];
-  return '<select class="in" id="psub" onchange="pickSub(this.value)">'+cs.map(function(c){return '<optgroup label="'+esc(t(CATKEY[c]))+'">'+SUBS[c].map(function(x){return '<option value="'+c+'|'+x[0]+'"'+(draft.cat===c&&draft.sub===x[0]?' selected':'')+'>'+x[1]+' '+esc(subName(x))+'</option>'}).join('')+'</optgroup>'}).join('')+'</select><p class="small" id="psubn" style="margin-top:6px">'+esc(draft.subMan?t('sub_man'):(draft.text||'').trim().length<4?t('sub_wait'):t('sub_auto'))+'</p>';
+  return '<select class="in" id="psub" onchange="pickSub(this.value)">'+cs.map(function(c){return '<optgroup label="'+esc(t(CATKEY[c]))+'">'+SUBS[c].map(function(x){return '<option value="'+c+'|'+x[0]+'"'+(draft.cat===c&&draft.sub===x[0]?' selected':'')+'>'+x[1]+' '+esc(subName(x))+'</option>'}).join('')+'</optgroup>'}).join('')+'</select><p class="small" id="psubn" style="margin-top:6px">'+esc(draft.subMan===true?t('sub_man'):(draft.text||'').trim().length<4?t('sub_wait'):t('sub_auto'))+'</p>';
 }
 function seg(key,opts){return '<div class="seg">'+opts.map(function(o){return '<button class="'+(draft[key]===o[0]?'on':'')+'" onclick="draft.'+key+'=\''+o[0]+'\';renderPost()">'+esc(o[1])+'</button>'}).join('')+'</div>'}
 /* Gemerkter Name wird in 18+ nie vorgeschlagen, damit niemand die Anzeigen verbindet */
@@ -871,9 +872,39 @@ function stepErr(n){
     if(draft.cat===ADULT&&typeof draft.fin==='undefined')return 'v_fin';
     return null;
   }
+  if(AIB)return 'ai_wait';
   var lb=localBad((draft.text||'').trim());if(lb)return lb;
+  if(draft.ai&&aiUse()&&!zuOf())return 'v_zu';
   return SUBS[draft.cat]&&draft.sub!=='schenk'&&priceCents(draft.price)===-1?'v_price':null;
 }
+/* ---------- Textvorschlag aus Fotos: nur auf Knopfdruck, Zustand schreibt der Verkaeufer ---------- */
+var ZU=['neu, unbenutzt','wie neu','gebraucht, gut erhalten','gebraucht, mit Mängeln','defekt'],AIB=false;
+function aiUse(){return !!ME.ai&&!!SUBS[draft.cat]&&!draft.edit}
+function zuOf(){var m=/(?:^|\n)Zustand:[ \t]*([^\n]*)/.exec(draft.text||'');return m?m[1].trim():''}
+function zuSet(i){draft.text=(draft.text||'').replace(/\n*(?:^|\n)Zustand:[^\n]*/g,'').trim().slice(0,560)+'\nZustand: '+ZU[i];renderPost()}
+function aiBox(){
+  if(!aiUse())return '';
+  var h='<div class="aib"><button type="button" class="btn ghost" id="aibtn"'+(AIB?' disabled':'')+' onclick="aiText()">✨ '+esc(t(AIB?'ai_wait':draft.ai?'ai_again':'ai_btn'))+'</button>'+(draft.ai&&!AIB?'<button type="button" class="link" onclick="aiUndo()">'+esc(t('ai_undo'))+'</button>':'')+'</div><p class="small" style="margin:6px 0 8px">'+esc(t('ai_note'))+'</p>';
+  return h;
+}
+function zuBox(){
+  if(!aiUse()||!draft.ai)return '';var z=zuOf();
+  return '<label class="f">'+esc(t('zu_l'))+'</label><div class="seg" id="zu">'+ZU.map(function(x,i){return '<button type="button" class="'+(z===x?'on':'')+'" onclick="zuSet('+i+')">'+esc(t('zu_'+i))+'</button>'}).join('')+'</div><p class="small" style="margin-top:6px">'+esc(t('ai_check'))+'</p>';
+}
+function aiText(){
+  var d=draft,p=(d.ph||[]).filter(function(x){return x.d}).slice(0,3).map(function(x){return x.d});
+  if(AIB)return;if(!p.length){toast(t('ai_nophoto'));return}
+  var own=d.ai?d.aiOwn:(d.text||'');AIB=true;renderPost();
+  api('ai_text',{photos:p,text:own}).then(function(r){
+    AIB=false;
+    if(d!==draft)return;
+    if(!r.ok)toast(r.error);
+    else{d.aiOwn=own;d.ai=true;d.text=r.text;if(r.sub&&d.subMan!==true){d.cat='Waren';d.sub=r.sub;d.subMan='ai'}}
+    if(step===2)renderPost();
+  });
+}
+function aiUndo(){draft.text=draft.aiOwn||'';draft.ai=false;if(draft.subMan==='ai')draft.subMan=false;renderPost()}
+function tArea(){return '<textarea class="in" id="ptext" maxlength="600"'+(AIB?' disabled':'')+' oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>'}
 function renderPost(){
   if(draft.edit){step=1;renderEdit();return}
   var h=steps(step),s=$('postsheet');
@@ -896,10 +927,12 @@ function renderPost(){
   }
   if(step===2){
     h+='<h2>'+esc(t('p_text_t'))+'</h2><p class="lead">'+esc(t('p_text_l'))+'</p>';
-    h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>';
+    var pf='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
+    if(aiUse())h+=pf;   /* Vorschlag braucht das Foto zuerst */
+    h+='<label class="f">'+esc(t('p_text'))+'</label>'+aiBox()+tArea()+zuBox();
     if(SUBS[draft.cat]){autoSub();h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()+priceRow()}
     h+='<label class="f">'+esc(t('p_region'))+'</label><div class="plw"><input class="in" id="pcity" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="'+esc(t('plz_ph'))+'"></div>';
-    h+='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
+    if(!aiUse())h+=pf;
     h+='<div class="foot"><button class="btn ghost" onclick="step=1;renderPost()">'+esc(t('back'))+'</button><button class="btn" onclick="nextPost()">'+esc(t('next'))+'</button></div>';
   }
   if(step===3){

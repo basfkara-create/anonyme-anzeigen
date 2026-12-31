@@ -10,6 +10,7 @@ try {
     case 'adult':   need_post(); act_adult();
     case 'me':      act_me();
     case 'post':    need_post(); act_post();
+    case 'ai_text': need_post(); act_ai_text();
     case 'ad_delete': need_post(); act_ad_delete();
     case 'ad_renew':  need_post(); act_ad_renew();
     case 'reply':   need_post(); act_reply();
@@ -128,11 +129,11 @@ function unread_total(array $u): int {
 }
 function act_me(): void {
   $u = user(false);
-  if (!$u) out(['ok'=>true,'status'=>'anon','ads'=>[],'favs'=>[],'unread'=>0,'adult'=>adult_ok(),'limits'=>['maxDays'=>3,'perDay'=>20]]);
+  if (!$u) out(['ok'=>true,'status'=>'anon','ads'=>[],'favs'=>[],'unread'=>0,'adult'=>adult_ok(),'ai'=>ai_on(),'limits'=>['maxDays'=>3,'perDay'=>20]]);
   $ads = q("SELECT * FROM ads WHERE user_id=? AND expires>? AND status<>'del' ORDER BY created DESC", [$u['id'], time() - 86400*3])->fetchAll();
   out(['ok'=>true,'status'=>(int)$u['verified'] === 1 ? 'verified' : 'anon','email'=>$u['email'] ? preg_replace('/(^.).*(@.*$)/', '$1***$2', $u['email']) : null,
        'ads'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), $ads), 'favs'=>array_map(fn($r) => ad_view($r, '', (int)$u['id']), fav_ads((int)$u['id'])), 'adult'=>adult_ok(),
-       'echt'=>echt_on(), 'trusted'=>trusted((int)$u['id']), 'limits'=>limits($u), 'unread'=>unread_total($u)]);
+       'echt'=>echt_on(), 'ai'=>ai_on(), 'trusted'=>trusted((int)$u['id']), 'limits'=>limits($u), 'unread'=>unread_total($u)]);
 }
 /** Gemerkte Anzeigen, die noch online sind */
 function fav_ads(int $uid): array {

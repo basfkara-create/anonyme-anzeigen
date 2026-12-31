@@ -7,6 +7,9 @@
 <Files "deals.php">
   Require all denied
 </Files>
+<Files "ki.php">
+  Require all denied
+</Files>
 <Files "plz.php">
   Require all denied
 </Files>
