@@ -37,6 +37,14 @@ function ai_note(): string {
   return 'KI-Textvorschlag, '.date('d.m. H:i', (int)$m[1]).': '.$t.' ('.$m[3].')';
 }
 
+/** Saetze ueber das Bild statt ueber den Gegenstand entfernen, falls die KI sie trotzdem schreibt */
+function ai_tidy(string $t): string {
+  $t = (string)preg_replace('/(^|(?<=[.!?] ))(?:Hier|Auf dem (?:Foto|Bild)) (?:ist|sind|sieht man) ([^.!?]*?)(?: zu sehen| abgebildet)?(?=[.!?])/u', '$1$2', $t);
+  $keep = array_filter(preg_split('/(?<=[.!?])\s+/u', $t) ?: [], fn($x) => !preg_match('/zu sehen|abgebildet|(auf|im) (dem |diesem )?(foto|bild)|hintergrund|(steht|stehen|liegt|liegen) (auf|vor|neben) /iu', $x));
+  $o = trim(implode(' ', $keep)); if (mb_strlen($o) < 10) $o = $t;
+  return mb_strtoupper(mb_substr($o, 0, 1)).mb_substr($o, 1);
+}
+
 function act_ai_text(): void {
   need_user(); if (!ai_on()) fail('Diese Funktion ist gerade nicht verfügbar.', 503);
   $b = body(); $ph = array_slice(array_values(array_filter((array)($b['photos'] ?? []), 'is_string')), 0, ai_prov() === 'groq' ? 1 : 3);   // Groq rechnet jedes Foto teuer auf das Gratis-Limit an
@@ -48,6 +56,10 @@ function act_ai_text(): void {
   $sys = "Du schreibst Texte für private Kleinanzeigen in Deutschland. Du siehst Fotos eines Gegenstands und eventuell Stichworte des Verkäufers.\n"
     ."Antworte nur mit JSON: {\"ok\":true,\"text\":\"…\",\"sub\":\"…\"}\n"
     ."Regeln für text: Deutsch, sachlich, 1 bis 4 kurze Sätze, höchstens 350 Zeichen. Zuerst, was es ist. Marke und Modell nur nennen, wenn sie auf dem Foto lesbar sind oder in den Stichworten stehen. Nur beschreiben, was sichtbar ist oder in den Stichworten steht.\n"
+    ."Du verkaufst den Gegenstand, du beschreibst nicht das Foto. Nie Untergrund, Hintergrund, Raum, Licht oder zufälligen Inhalt erwähnen. Nie schreiben: zu sehen, abgebildet, auf dem Foto, steht auf, liegt auf. Selbstverständliches weglassen. Lieber ein kurzer Satz als Füllsätze. Nützlich sind Art, Material, Farbe, Ausstattung, Zubehör und wofür man es braucht.\n"
+    ."Schlecht: Hier ist ein weißer Eimer zu sehen. Der Eimer steht auf einem Holzboden. Er hat eine schlichte Form.\n"
+    ."Gut: Heller Kunststoffeimer mit Metallbügel. Praktisch für Haushalt, Putzen oder Garten.\n"
+    ."Gut: Schreibtischlampe aus schwarzem Metall mit verstellbarem Arm und Schalter am Fuß.\n"
     ."Nie etwas sagen über Zustand, Funktion, Alter, Echtheit, Neupreis, Preis, Versand oder Garantie, außer es steht in den Stichworten. Keine Werbesprache, keine Telefonnummern, Links, E-Mail-Adressen, Kennzeichen, Seriennummern, Namen oder Adressen, auch wenn sie auf dem Foto stehen. Personen nie beschreiben.\n"
     ."sub ist genau einer dieser Schlüssel: ".implode('; ', $subs).". Den Schlüssel schenk nur, wenn die Stichworte es sagen.\n"
     ."Wenn kein Gegenstand zum Verkaufen erkennbar ist, das Foto hauptsächlich Personen oder einen Ausweis zeigt oder nackte Haut zu sehen ist: {\"ok\":false}\n"
@@ -69,7 +81,7 @@ function act_ai_text(): void {
   $j = is_string($m) ? json_decode(trim((string)preg_replace('/^```(json)?|```$/m', '', $m)), true) : null;
   $t = is_array($j) && !empty($j['ok']) && is_string($j['text'] ?? null) ? $j['text'] : '';
   $t = (string)preg_replace(['~(https?://|www\.)\S+~iu', '~\S*@\S+~u', '~(\+?\d[\s\-/().]*){8,}~u', '~^\s*Zustand:.*$~mu'], '', $t);
-  $t = clean($t, 450);
+  $t = ai_tidy(clean($t, 450));
   if (mb_strlen($t) < 10) fail('Auf dem Foto ist kein Gegenstand gut zu erkennen. Bitte schreibe den Text selbst.', 422);
   $s = (string)($j['sub'] ?? '');
   out(['ok'=>true, 'text'=>$t, 'sub'=>isset(SUBS['Waren'][$s]) ? $s : '']);
