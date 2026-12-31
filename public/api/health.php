@@ -45,9 +45,14 @@ function health(): array {
   $l = max(lvl($c, $mx * .28, $mx * .55), $f >= 5 ? 2 : ($f ? 1 : 0));
   $rows[] = [$l, 'Gleichzeitige Zugriffe', 'höchstens '.$de($c, 1).' von '.$mx.($f ? ', '.$f.'-mal keine Verbindung zur Datenbank' : ', keine Abweisungen'), $l ? 'Bei IONOS die Performance-Datenbank dazubuchen (40 statt 18 Zugriffe) und Claude Bescheid sagen.' : ''];
   // 3. Speicher
-  $mb = health_size() / 1048576; $mm = max(1, (int)cfg('db_max_mb', 2048)); $l = lvl($mb / $mm, .6, .85);
+  $mb = health_size() / 1048576; $mm = max(1, (int)cfg('db_max_mb', 2048)); $l = lvl($mb / $mm, .6, .85); $wk = '';
+  $g = q("SELECT k, v FROM meta WHERE k LIKE 'sz:%' AND k>=? ORDER BY k LIMIT 1", ['sz:'.date('Ymd', time() - 14 * 86400)])->fetch();   // Vorhersage aus den letzten 14 Tagen
+  if ($g && ($dd = (time() - strtotime(substr($g['k'], 3))) / 86400) >= 3 && ($pd = ($mb - (float)$g['v']) / $dd) > 0.01) {
+    $t = max(0, $mm - $mb) / $pd; $l = max($l, $t < 14 ? 2 : ($t < 60 ? 1 : 0));
+    $wk = ', beim jetzigen Tempo voll in '.($t < 14 ? 'etwa '.max(1, (int)$t).' Tagen' : ($t < 90 ? 'etwa '.(int)round($t / 7).' Wochen' : ($t < 730 ? 'etwa '.(int)round($t / 30).' Monaten' : 'mehr als 2 Jahren')));
+  }
   $ph = q('SELECT COUNT(*) AS n, AVG(LENGTH(data)+LENGTH(thumb)) AS s FROM adphotos')->fetch(); $s = (float)($ph['s'] ?? 0) ?: 400000;
-  $rows[] = [$l, 'Speicher', $de($mb, $mb < 10 ? 1 : 0).' von '.$de($mm).' MB ('.$de(100 * $mb / $mm, $mb / $mm < .1 ? 1 : 0).' %), Platz für etwa '.$de(floor(max(0, $mm - $mb) * 1048576 / $s / 100) * 100).' Fotos', $l ? 'Claude bitten, die Fotos aus der Datenbank in Dateien umzuziehen. Ist sie voll, kann niemand mehr etwas einstellen.' : ''];
+  $rows[] = [$l, 'Speicher', $de($mb, $mb < 10 ? 1 : 0).' von '.$de($mm).' MB ('.$de(100 * $mb / $mm, $mb / $mm < .1 ? 1 : 0).' %), Platz für etwa '.$de(floor(max(0, $mm - $mb) * 1048576 / $s / 100) * 100).' Fotos'.$wk, $l ? 'Claude bitten, die Fotos aus der Datenbank in Dateien umzuziehen. Das hilft länger als eine 5-GB-Datenbank. Ist sie voll, kann niemand mehr etwas einstellen.' : ''];
   // 4. Anzeigen: die Liste liest hoechstens 5000
   $ad = (int)q("SELECT COUNT(*) FROM ads WHERE status='ok' AND expires>?", [time()])->fetchColumn(); $l = lvl($ad, 3000, 4500);
   $rows[] = [$l, 'Anzeigen', $de($ad).' von 5.000 online', $l ? 'Claude bitten, die Suche umzubauen. Über 5.000 verschwinden die ältesten aus der Liste.' : ''];
@@ -66,6 +71,7 @@ function health_watch(): void {
   if ($o === '') { try { q('INSERT INTO meta (k,v) VALUES (?,?)', ['hw', time().'|0']); } catch (Throwable $e) {} return; }
   if (q('UPDATE meta SET v=? WHERE k=? AND v=?', [time().'|'.$was, 'hw', $o])->rowCount() < 1) return;   // ein anderer Aufruf prueft schon
   q('DELETE FROM loadstat WHERE m<?', [intdiv(time() - 7 * 86400, 60)]);
+  $k = 'sz:'.date('Ymd'); if (meta_get($k) === '') { meta_set($k, (string)round(health_size() / 1048576, 2)); q("DELETE FROM meta WHERE k LIKE 'sz:%' AND k<?", ['sz:'.date('Ymd', time() - 60 * 86400)]); }
   $bad = array_filter(health()['rows'], fn($r) => $r[0] > 0 && !str_starts_with($r[1], 'KI')); $l = $bad ? max(array_column($bad, 0)) : 0;
   if ($l !== $was) meta_set('hw', time().'|'.$l);
   if ($l <= $was) return;

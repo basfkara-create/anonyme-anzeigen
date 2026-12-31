@@ -10,6 +10,7 @@ require_once __DIR__.'/words.php';
 require_once __DIR__.'/deals.php';
 require_once __DIR__.'/ki.php';
 require_once __DIR__.'/health.php';
+require_once __DIR__.'/evid.php';
 const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
 const PER_PAGE = 20;
 const ADULT_CAT = 'Kennenlernen 18+';
@@ -466,6 +467,7 @@ function adm_open(string $t): ?string {
 function adm_check(string $t): bool { return adm_open($t) === 'login'; }
 function approve_ad(int $id, int $mx): void {
   $was = q('SELECT status FROM ads WHERE id=?', [$id])->fetch(); if (!$was) return;
+  ev_close($id, false);   // Beschwerde unbegruendet: Kopien weg
   if ($was['status'] === 'del') { q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); return; }   // vom Nutzer selbst geloescht
   if ($h = auto_hidden($id)) {   // zu Unrecht gemeldet: verlorene Zeit zurueckgeben, Hinweis beim Nutzer entfernen
     q('UPDATE ads SET expires=expires+? WHERE id=?', [max(0, time() - $h), $id]); q("DELETE FROM sysmsg WHERE code='ad_hidden' AND ref=?", [$id]);
@@ -484,7 +486,7 @@ function auto_hidden(int $id): int {
 function return_ad(int $id, string $why): void {
   ensure_deals();
   if ($why === '') $why = 'Bitte prüfe Text und Fotos deiner Anzeige.';
-  q("UPDATE ads SET status='hidden', note=? WHERE id=? AND status<>'del'", [$why, $id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]);
+  ev_close($id, false); q("UPDATE ads SET status='hidden', note=? WHERE id=? AND status<>'del'", [$why, $id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]);
   if (!q('SELECT snap FROM ads WHERE id=?', [$id])->fetchColumn()) snap_save($id);
   q('UPDATE ads SET unseen=0 WHERE id=?', [$id]); tell_owner($id, 'ad_fix', $why);
 }
@@ -562,7 +564,7 @@ function purge(): void {
   // Fotos aelter als photo_keep_days loeschen (ausser als Beleg einer Meldung gesichert)
   q('DELETE FROM photos WHERE created<? AND keep=0', [$now - 86400 * (int)cfg('photo_keep_days', 90)]);
   q('DELETE FROM sysmsg WHERE created<?', [$now - 86400 * 90]);
-  deals_purge($now); ensure_fav(); q("DELETE FROM favs WHERE ad_id NOT IN (SELECT id FROM ads WHERE status<>'del')");
+  ev_purge($now); deals_purge($now); ensure_fav(); q("DELETE FROM favs WHERE ad_id NOT IN (SELECT id FROM ads WHERE status<>'del')");
   // Abgelaufene Anzeigen nach 30 Tagen loeschen, ausser sie haben offene Meldungen
   $old = q("SELECT id FROM ads WHERE expires<? AND id NOT IN (SELECT ad_id FROM reports WHERE status='open')", [$now - 86400*30])->fetchAll(PDO::FETCH_COLUMN);
   foreach ($old as $id) {

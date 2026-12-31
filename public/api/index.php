@@ -238,6 +238,7 @@ function act_post(): void {
   if ($old) {
     $oid = (int)$old['id'];
     if ($old['status'] === 'ok' && empty($old['snap'])) snap_save($oid, false);   // erster Vergleichsstand
+    if ($old['text'] !== $text || $old['price'] != $price || (int)q('SELECT COUNT(*) FROM adphotos WHERE ad_id=?', [$oid])->fetchColumn() > count($keep)) ev_save($oid, 'Stand vor Änderung durch den Nutzer', $keep);
     q('UPDATE ads SET nick=?,g=?,want=?,byear=?,city=?,text=?,fin=?,reply_mode=?,kind=?,tags=?,sub=?,price=?,vb=? WHERE id=?',
       [$nick,$g,$want,$byear,$city,$text,$fin,$mode,$kind,$tags,$sub,$price,$vb,$oid]);
     if ($keep) q('DELETE FROM adphotos WHERE ad_id=? AND id NOT IN ('.implode(',', $keep).')', [$oid]); else q('DELETE FROM adphotos WHERE ad_id=?', [$oid]);
@@ -296,6 +297,7 @@ function own_ad(array $u, int $id): array {
 }
 function act_ad_delete(): void {
   $u = need_user(); $r = own_ad($u, (int)(body()['id'] ?? 0));
+  if ($r['status'] !== 'del') ev_save((int)$r['id'], 'Vom Nutzer gelöscht');   // nur bei offener Beschwerde
   q("UPDATE ads SET status='del' WHERE id=?", [$r['id']]); ensure_adphotos(); q('DELETE FROM adphotos WHERE ad_id=?', [$r['id']]); out(['ok'=>true]);
 }
 function act_ad_renew(): void {

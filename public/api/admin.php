@@ -15,6 +15,11 @@ if (isset($_GET['adphoto'])) {
   if (!$ph) { http_response_code(404); exit('Foto nicht da.'); }
   header('Content-Type: image/jpeg'); header('X-Content-Type-Options: nosniff'); echo base64_decode(!empty($_GET['t']) ? $ph['thumb'] : $ph['data']); exit;
 }
+if (isset($_GET['evid'])) {
+  ensure_evid(); $ph = q('SELECT data, thumb FROM evid WHERE id=? AND data IS NOT NULL', [(int)$_GET['evid']])->fetch();
+  if (!$ph) { http_response_code(404); exit('Beweis nicht mehr da.'); }
+  header('Content-Type: image/jpeg'); header('X-Content-Type-Options: nosniff'); header('Cache-Control: private, no-store'); echo base64_decode(!empty($_GET['t']) ? $ph['thumb'] : $ph['data']); exit;
+}
 if (isset($_GET['photo'])) {
   $ph = q('SELECT data FROM photos WHERE id=?', [(int)$_GET['photo']])->fetch();
   if (!$ph) { http_response_code(404); exit('Foto nicht mehr da (nach 90 Tagen geloescht).'); }
@@ -37,8 +42,11 @@ if ($act) {
   $why = mb_substr($why, 0, 290);
   if ($act === 'fix') return_ad($id, $why);
   if ($act === 'delete') tell_owner($id, 'ad_del', $why);
+  if ($act === 'evdel') { ensure_evid(); q('DELETE FROM evid WHERE ad_id=? AND until>0', [$id]); }
+  if ($act === 'evkeep') { ev_close($id, true); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
+  $sus = $act === 'delete' || $act === 'ban' ? (string)q('SELECT sus FROM ads WHERE id=?', [$id])->fetchColumn() : '';
   if ($act === 'delphoto') q('DELETE FROM adphotos WHERE id=?', [(int)($_POST['pid'] ?? 0)]);
-  if ($act === 'delete') { trust_reset($id); q('DELETE FROM adphotos WHERE ad_id=?', [$id]); q("UPDATE ads SET status='del' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
+  if ($act === 'delete') { if (n_rep($id) || $sus !== '') { ev_save($id, 'Vom Admin gelöscht', [], true); ev_close($id, true); } trust_reset($id); q('DELETE FROM adphotos WHERE ad_id=?', [$id]); q("UPDATE ads SET status='del' WHERE id=?", [$id]); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$id]); }
   if ($act === 'ban') {
     trust_reset($id);
     $ad = q('SELECT user_id, ip_hash FROM ads WHERE id=?', [$id])->fetch();
@@ -46,6 +54,8 @@ if ($act) {
       $days = max(1, (int)($_POST['days'] ?? 30));
       q('INSERT INTO bans (type,value,until,reason,created) VALUES (?,?,?,?,?)', ['user', (string)$ad['user_id'], time()+86400*$days, 'Admin', time()]);
       if (!empty($_POST['ip']) && $ad['ip_hash']) q('INSERT INTO bans (type,value,until,reason,created) VALUES (?,?,?,?,?)', ['ip', $ad['ip_hash'], time()+86400*(int)cfg('ip_ban_days', 7), 'Admin', time()]);
+      ev_save($id, 'Nutzer gesperrt', [], true); ev_close($id, true);
+      if (!empty($_POST['alle'])) foreach (q("SELECT id FROM ads WHERE user_id=? AND id<>? AND (sus<>'' OR id IN (SELECT ad_id FROM reports WHERE status='open'))", [$ad['user_id'], $id])->fetchAll(PDO::FETCH_COLUMN) as $o) { ev_save((int)$o, 'Nutzer gesperrt', [], true); ev_close((int)$o, true); q("UPDATE reports SET status='closed' WHERE ad_id=?", [$o]); }
       q('DELETE FROM adphotos WHERE ad_id=?', [$id]); q("UPDATE ads SET status='del' WHERE id=?", [$id]);
       if (!empty($_POST['alle'])) q('DELETE FROM adphotos WHERE ad_id IN (SELECT id FROM ads WHERE user_id=?)', [$ad['user_id']]);
       if (!empty($_POST['alle'])) q("UPDATE ads SET status='del' WHERE user_id=?", [$ad['user_id']]);
@@ -110,11 +120,11 @@ show();if(on())sub().catch(function(){});
 <h3>Zu prüfen (Gemeldete zuerst)</h3>
 <?php if (!$open) echo '<p>Nichts offen.</p>'; foreach ($open as $a): ?>
 <div class=c id="a<?=(int)$a['id']?>"<?=(int)$a['n'] ? ' style="border:3px solid #facc15;background:#fffbea"' : ''?>><?=(int)$a['n'] ? '<div style="font-weight:700;margin-bottom:4px"><img src="../warn.png" width=26 height=26 alt="" style="vertical-align:middle"> GEMELDET'.((int)$a['n'] > 1 ? ' ('.(int)$a['n'].'×)' : '').(($hd = auto_hidden((int)$a['id'])) ? ', automatisch ausgeblendet<br><small>seit '.date('d.m. H:i', $hd).'. Nichts Schlimmes? Unten auf Wiederherstellen tippen.</small>' : '').'</div>' : ''?><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?><?=!empty($a['sub']) ? ' / '.$h(SUBS[$a['cat']][$a['sub']] ?? $a['sub']) : ''?> (<?=$h($a['kind'] ?? '')?>) · <?=$h($a['city'])?><?=price_txt($a) !== '' ? ' · <b>'.$h(price_txt($a)).'</b>' : ''?> · <?=$a['status'] === 'ok' ? '<b style="color:#1e8e3e">online</b>' : ($a['status'] === 'del' ? 'vom Nutzer gelöscht' : (auto_hidden((int)$a['id']) ? '<b style="color:#c00">ausgeblendet</b>' : 'noch nicht sichtbar'))?> · Meldungen: <?=(int)$a['n']?><br><?=$h($a['text'])?>
-<?=$diff($a)?><?=$pics($a)?>
+<?=$a['status'] === 'del' ? '<div style="color:#b91c1c;font-weight:600;margin-top:6px">Der Nutzer hat diese Anzeige gelöscht.</div>' : ''?><?=$diff($a)?><?=$pics($a)?><?=ev_html((int)$a['id'], $key)?>
 <?php foreach (q("SELECT reason, evidence FROM reports WHERE ad_id=? AND status='open'", [$a['id']])->fetchAll() as $r): ?>
 <br><small>Grund: <?=$h($r['reason'])?><?php if ($r['evidence']) echo '<br>Beleg: '.preg_replace_callback('/\[Foto #(\d+)\]/', fn($m) => '<a target=_blank href="admin.php?key='.urlencode($key).'&photo='.$m[1].'">[Foto #'.$m[1].']</a>', nl2br($h($r['evidence']))); ?></small><?php endforeach; ?>
 <form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><div style='margin:4px 0'>Verkäufer<?=$tr((int)$a['user_id'])?></div>
-<?=$maxp((int)$a['id'])?><button name=do value=restore style="background:#1e8e3e;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600"><?=auto_hidden((int)$a['id']) ? '↩ Wiederherstellen' : ($a['status'] === 'del' ? '✓ Erledigt' : '✓ Erlauben')?></button><?=$whyf?><button name=do value=delete>Löschen</button>
+<?=$maxp((int)$a['id'])?><button name=do value=restore style="background:#1e8e3e;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600"><?=auto_hidden((int)$a['id']) ? '↩ Wiederherstellen' : ($a['status'] === 'del' ? '✓ Harmlos, Beweise löschen' : '✓ Erlauben')?></button><?php if ($a['status'] === 'del'): ?> <button name=do value=evkeep style="background:#1a56c4;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:600">🔒 Verstoß, <?=(int)cfg('evid_days', 90)?> Tage aufheben</button><?php else: ?><?=$whyf?><button name=do value=delete>Löschen</button><?php endif; ?>
 <button name=do value=ban onclick="return confirm('Den NUTZER 30 Tage sperren?')">Nutzer sperren (30 Tage)</button><label><input type=checkbox name=alle value=1> alle Anzeigen löschen</label> <label><input type=checkbox name=ip value=1> auch IP</label></form></div>
 <?php endforeach; ?>
 <?php ensure_deals(); $dl = q("SELECT d.*, a.text, a.nick FROM deals d LEFT JOIN ads a ON a.id=d.ad_id WHERE d.sus=1 ORDER BY d.id DESC LIMIT 50")->fetchAll(); if ($dl): ?><h3>Bewertungen prüfen</h3><p><small>Verkäufer und Käufer hatten denselben Internetanschluss. Das kann Betrug sein, aber auch Zufall (gleiches WLAN, Mobilfunk). Zählt erst, wenn du es erlaubst.</small></p><?php foreach ($dl as $d): $ds = deal_stat((int)$d['seller_id'], $d['kind']); ?>
@@ -133,6 +143,9 @@ show();if(on())sub().catch(function(){});
 <?php if ($ret): ?><h3>Zurückgegeben, wartet auf den Nutzer</h3><?php foreach ($ret as $a): ?>
 <div class=c><b><?=$h($a['nick'])?></b> · <?=$h($a['cat'])?> · <?=$h($a['city'])?><br><?=$h($a['text'])?><br><b>Grund:</b> <?=$h($a['note'])?>
 <form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$a['id']?>"><?=$maxp((int)$a['id'])?><button name=do value=restore>Doch erlauben</button><button name=do value=delete>Löschen</button></form></div>
+<?php endforeach; endif; ?>
+<?php ensure_evid(); $evl = q('SELECT ad_id, MAX(until) AS u, MAX(created) AS c FROM evid WHERE until>? GROUP BY ad_id ORDER BY c DESC LIMIT 100', [time()])->fetchAll(); if ($evl): ?><h3>Aufgehobene Beweise (<?=count($evl)?>)</h3><p><small>Danach werden sie von selbst gelöscht. Brauchst du sie länger, zum Beispiel für die Polizei, speichere sie vorher auf deinem Gerät.</small></p><?php foreach ($evl as $e): ?>
+<details class=c><summary>Anzeige <?=(int)$e['ad_id']?> · bis <?=date('d.m.Y', (int)$e['u'])?></summary><?=ev_html((int)$e['ad_id'], $key)?><form method=post><input type=hidden name=key value="<?=$h($key)?>"><input type=hidden name=id value="<?=(int)$e['ad_id']?>"><button name=do value=evdel onclick="return confirm('Beweise endgültig löschen?')">Jetzt löschen</button></form></details>
 <?php endforeach; endif; ?>
 <h3>Gesperrt</h3>
 <?php $bl = q('SELECT * FROM bans WHERE until>? ORDER BY id DESC LIMIT 50', [time()])->fetchAll(); if (!$bl) echo '<p>Niemand gesperrt.</p>'; foreach ($bl as $b): ?>

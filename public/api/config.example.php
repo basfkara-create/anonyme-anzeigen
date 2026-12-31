@@ -29,6 +29,7 @@ return [
   'report_threshold' => 3,   // so viele verschiedene Meldungen verstecken eine Anzeige
   'ip_ban_days'      => 7,   // Standard-Dauer einer IP-Sperre (mobile Netze teilen IPs)
   'ip_keep_days'     => 30,  // danach wird der IP-Hash aus Anzeigen/Nutzern geloescht
+  'evid_days'        => 90,  // so lange bleiben Beweise zu geloeschten Anzeigen mit Verstoss (nur im Admin sichtbar)
   'photo_keep_days'  => 90,  // Chat-Fotos werden danach geloescht (ausser sie sind Beleg einer Meldung)
 
   // Woerter, die im Anzeigentext nicht erlaubt sind (ganze Woerter, klein geschrieben)
