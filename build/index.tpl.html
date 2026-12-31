@@ -845,7 +845,7 @@ function maxDays(){return draft.reply==='site'?3:ME.limits.maxDays}
 function renderEdit(){
   var pp=isPeople(draft.cat),top=$('postsheet').scrollTop,h='<h2>'+esc(t('edit_t'))+'</h2>'+(draft.note?'<div class="notice"><b>'+esc(t('fix_tag'))+'</b> '+esc(draft.note)+'</div>':'');
   h+='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
-  h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>';
+  h+='<label class="f">'+esc(t('p_text'))+'</label><textarea class="in" maxlength="600" oninput="draft.text=this.value;taFit(this);autoSub()">'+esc(draft.text||'')+'</textarea>';
   if(SUBS[draft.cat])h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()+priceRow();
   h+='<label class="f">'+esc(t('p_region'))+'</label><div class="plw"><input class="in" id="pcity" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="'+esc(t('plz_ph'))+'"></div>';
   if(pp){
@@ -857,7 +857,7 @@ function renderEdit(){
   }
   h+='<label class="f">'+esc(t('p_nick'))+'</label><input class="in" maxlength="20" value="'+esc(draft.nick)+'" oninput="draft.nick=this.value">';
   h+='<div class="foot"><button class="btn ghost" onclick="closeO(\'o-post\')">'+esc(t('cancel'))+'</button><button class="btn" id="pub" onclick="saveEdit()">'+esc(t('p_save'))+'</button></div>';
-  $('postsheet').innerHTML=h;$('postsheet').scrollTop=top;
+  $('postsheet').innerHTML=h;taFit($('postsheet').querySelector('textarea'));$('postsheet').scrollTop=top;
   placeInput($('pcity'),draft.city,function(v){draft.city=v});
 }
 function saveEdit(){
@@ -908,7 +908,9 @@ function aiAsk(d,p,own,again){
   });
 }
 function aiUndo(){draft.text=draft.aiOwn||'';draft.ai=false;if(draft.subMan==='ai')draft.subMan=false;renderPost()}
-function tArea(){return '<textarea class="in" id="ptext" maxlength="600"'+(AIB?' disabled':'')+' oninput="draft.text=this.value;autoSub()">'+esc(draft.text||'')+'</textarea>'}
+/* Textfeld waechst mit, damit der ganze Text zu sehen ist */
+function taFit(e){if(!e||!e.scrollHeight)return;var o=$('postsheet'),y=o.scrollTop;e.style.height='auto';e.style.height=Math.max(96,e.scrollHeight+e.offsetHeight-e.clientHeight)+'px';o.scrollTop=y}
+function tArea(){return '<textarea class="in" id="ptext" maxlength="600"'+(AIB?' disabled':'')+' oninput="draft.text=this.value;taFit(this);autoSub()">'+esc(draft.text||'')+'</textarea>'}
 function renderPost(){
   if(draft.edit){step=1;renderEdit();return}
   var h=steps(step),s=$('postsheet');
@@ -958,7 +960,7 @@ function renderPost(){
     h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t(isPeople(draft.cat)?'p_consent':'p_consent_g'))+'</label>';
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
   }
-  s.innerHTML=h;
+  s.innerHTML=h;taFit(s.querySelector('textarea'));
   if($('pcity'))placeInput($('pcity'),draft.city,function(v){draft.city=v});
 }
 /* ---------- Foto zuschneiden und drehen: passiert nur im Geraet ---------- */
