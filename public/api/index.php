@@ -11,6 +11,7 @@ try {
     case 'me':      act_me();
     case 'post':    need_post(); act_post();
     case 'ai_text': need_post(); act_ai_text();
+    case 'ai_voice': need_post(); act_ai_voice();
     case 'ad_delete': need_post(); act_ad_delete();
     case 'ad_renew':  need_post(); act_ad_renew();
     case 'reply':   need_post(); act_reply();
