@@ -893,7 +893,7 @@ function zuBox(){
   return '<label class="f">'+esc(t('zu_l'))+'</label><div class="seg" id="zu">'+ZU.map(function(x,i){return '<button type="button" class="'+(z===x?'on':'')+'" onclick="zuSet('+i+')">'+esc(t('zu_'+i))+'</button>'}).join('')+'</div><p class="small" style="margin-top:6px">'+esc(t('ai_check'))+'</p>';
 }
 function aiText(){
-  var d=draft,p=(d.ph||[]).filter(function(x){return x.d}).slice(0,3).map(function(x){return x.d});
+  var d=draft,p=(d.ph||[]).filter(function(x){return x.d}).slice(0,1).map(function(x){return x.d});
   if(AIB)return;if(!p.length){toast(t('ai_nophoto'));return}
   var own=d.ai?d.aiOwn:(d.text||'');AIB=true;renderPost();
   api('ai_text',{photos:p,text:own}).then(function(r){

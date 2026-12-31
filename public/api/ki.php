@@ -1,23 +1,30 @@
 <?php
 declare(strict_types=1);
 /* KI-Textvorschlag aus Fotos (freiwillig). Ohne 'ai_key' in config.php ist die Funktion aus und nirgends sichtbar. */
-function ai_on(): bool { return ai_key() !== '' && function_exists('curl_init'); }
+/** Anbieter: Groq (Schluessel beginnt mit gsk_) oder Mistral, dann nur mit 'ai_provider'=>'mistral', weil Hinweistext und Datenschutz dazu passen muessen */
+function ai_prov(): string {
+  if (!function_exists('curl_init')) return '';
+  if (str_starts_with(ai_key(), 'gsk_')) return 'groq';
+  return ai_key() !== '' && cfg('ai_provider', '') === 'mistral' ? 'mistral' : '';
+}
+function ai_on(): bool { return ai_prov() !== ''; }
 
 /** Tagesgrenze fuer die ganze Seite, damit keine hohen Kosten entstehen koennen */
 function ai_budget(): bool {
   $k = 'aiday:'.date('Ymd');
   if (q('UPDATE rate SET n=n+1 WHERE k=?', [$k])->rowCount() === 0) { try { q('INSERT INTO rate (k,n,exp) VALUES (?,1,?)', [$k, time() + 172800]); } catch (Throwable $e) { q('UPDATE rate SET n=n+1 WHERE k=?', [$k]); } }
-  return (int)q('SELECT n FROM rate WHERE k=?', [$k])->fetchColumn() <= (int)cfg('ai_per_day', 200);
+  return (int)q('SELECT n FROM rate WHERE k=?', [$k])->fetchColumn() <= (int)cfg('ai_per_day', 60);
 }
 
 /** Schluessel ohne versehentlich mitkopierte Leerzeichen, Anfuehrungszeichen oder unsichtbare Zeichen */
 function ai_key(): string { return (string)preg_replace('/[^\x21-\x7E]|["\']/', '', (string)cfg('ai_key', '')); }
 /** Eine Anfrage an den KI-Dienst: [HTTP-Code, Antwort, Fehlertext ohne Schluessel] */
 function ai_call(string $model, array $msg): array {
-  $c = curl_init((string)cfg('ai_url', 'https://api.mistral.ai/v1/chat/completions'));
+  $gq = ai_prov() === 'groq';
+  $c = curl_init((string)cfg('ai_url', $gq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.mistral.ai/v1/chat/completions'));
   curl_setopt_array($c, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_CONNECTTIMEOUT=>5, CURLOPT_TIMEOUT=>25,
     CURLOPT_HTTPHEADER=>['Content-Type: application/json', 'Authorization: Bearer '.ai_key()],
-    CURLOPT_POSTFIELDS=>json_encode(['model'=>$model, 'temperature'=>0.2, 'max_tokens'=>400, 'response_format'=>['type'=>'json_object'], 'messages'=>$msg], JSON_UNESCAPED_UNICODE)]);
+    CURLOPT_POSTFIELDS=>json_encode(['model'=>$model, 'temperature'=>0.2, 'response_format'=>['type'=>'json_object'], 'messages'=>$msg] + ($gq ? ['max_completion_tokens'=>400, 'reasoning_effort'=>'none'] : ['max_tokens'=>400]), JSON_UNESCAPED_UNICODE)]);
   $r = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE); $e = curl_error($c);
   if ($e === '' && $code !== 200) { $j = json_decode((string)$r, true); $e = is_array($j) ? (string)json_encode($j['message'] ?? $j['detail'] ?? $j['error'] ?? '', JSON_UNESCAPED_UNICODE) : ''; }
   return [$code, (string)$r, str_replace(ai_key(), '***', $e)];
@@ -26,16 +33,16 @@ function ai_call(string $model, array $msg): array {
 function ai_note(): string {
   if (!ai_on()) return '';
   if (!preg_match('/^(\d+) (\d+) (.*)$/su', meta_get('ai_err'), $m) || (int)$m[1] < time() - 86400) return '';
-  $t = [0=>'keine Verbindung zu Mistral', 200=>'erstes Modell ging nicht, zweites hat geklappt', 401=>'Mistral akzeptiert den Schlüssel nicht', 402=>'Mistral verlangt eine Zahlungsart', 403=>'der Schlüssel hat keine Berechtigung', 429=>'Mistral-Limit erreicht oder Tarif noch nicht aktiviert'][(int)$m[2]] ?? 'Mistral meldet einen Fehler';
+  $t = [0=>'keine Verbindung zum KI-Dienst', 200=>'erstes Modell ging nicht, zweites hat geklappt', 401=>'der KI-Dienst akzeptiert den Schlüssel nicht', 402=>'der KI-Dienst verlangt eine Zahlungsart', 403=>'der Schlüssel hat keine Berechtigung', 429=>'Gratis-Limit erreicht, später geht es wieder'][(int)$m[2]] ?? 'der KI-Dienst meldet einen Fehler';
   return 'KI-Textvorschlag, '.date('d.m. H:i', (int)$m[1]).': '.$t.' ('.$m[3].')';
 }
 
 function act_ai_text(): void {
   need_user(); if (!ai_on()) fail('Diese Funktion ist gerade nicht verfügbar.', 503);
-  $b = body(); $ph = array_slice(array_values(array_filter((array)($b['photos'] ?? []), 'is_string')), 0, 3);
+  $b = body(); $ph = array_slice(array_values(array_filter((array)($b['photos'] ?? []), 'is_string')), 0, ai_prov() === 'groq' ? 1 : 3);   // Groq rechnet jedes Foto teuer auf das Gratis-Limit an
   if (!$ph) fail('Bitte zuerst ein Foto hinzufügen.');
   rate('ai', 15, 3600); rate('aid', 40, 86400);
-  $img = array_map(fn($p) => ['type'=>'image_url', 'image_url'=>'data:image/jpeg;base64,'.base64_encode(photo_process($p))], $ph);   // neu gespeichert: ohne Ortsdaten
+  $img = array_map(fn($p) => ['type'=>'image_url', 'image_url'=>['url'=>'data:image/jpeg;base64,'.base64_encode(photo_process($p))]], $ph);   // neu gespeichert: ohne Ortsdaten
   if (!ai_budget()) fail('Heute sind keine KI-Vorschläge mehr möglich. Bitte schreibe den Text selbst.', 429);
   $subs = []; foreach (SUBS['Waren'] as $k => $v) $subs[] = $k.' = '.(is_array($v) ? implode(' ', $v) : $v);
   $sys = "Du schreibst Texte für private Kleinanzeigen in Deutschland. Du siehst Fotos eines Gegenstands und eventuell Stichworte des Verkäufers.\n"
@@ -48,7 +55,7 @@ function act_ai_text(): void {
   $hint = clean((string)($b['text'] ?? ''), 600);
   $msg = [['role'=>'system', 'content'=>$sys], ['role'=>'user', 'content'=>array_merge([['type'=>'text', 'text'=>'Stichworte des Verkäufers: '.($hint !== '' ? $hint : 'keine')]], $img)]];
   $code = 0; $r = ''; $why = '';
-  foreach (array_unique([(string)cfg('ai_model', 'mistral-small-latest'), 'ministral-14b-latest']) as $model) {   // zweites Modell, falls das erste ueberlastet oder nicht freigeschaltet ist
+  foreach (ai_prov() === 'groq' ? ['qwen/qwen3.8-27b'] : ['mistral-small-latest', 'ministral-14b-latest'] as $model) {   // zweites Modell, falls das erste ueberlastet oder nicht freigeschaltet ist
     [$code, $r, $err] = ai_call($model, $msg);
     if ($code === 200) break;
     $why .= ($why === '' ? '' : ' | ').$model.': '.$code.' '.mb_substr(trim((string)preg_replace('/\s+/', ' ', $err)), 0, 60);
@@ -56,6 +63,7 @@ function act_ai_text(): void {
     if ($code === 429) sleep(1);
   }
   try { if ($why !== '') meta_set('ai_err', mb_substr(time().' '.$code.' '.$why, 0, 190)); } catch (Throwable $e) {}
+  if ($code === 429) fail('Gerade nutzen viele die KI. Versuche es in einer Minute noch einmal oder schreibe den Text selbst.', 429, ['code'=>$code]);
   if ($code !== 200) fail('Der Vorschlag hat gerade nicht geklappt. Versuche es später noch einmal oder schreibe den Text selbst.', 502, ['code'=>$code]);
   $m = json_decode((string)$r, true)['choices'][0]['message']['content'] ?? '';
   $j = is_string($m) ? json_decode(trim((string)preg_replace('/^```(json)?|```$/m', '', $m)), true) : null;
