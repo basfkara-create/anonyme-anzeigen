@@ -893,10 +893,13 @@ function zuBox(){
   return '<label class="f">'+esc(t('zu_l'))+'</label><div class="seg" id="zu">'+ZU.map(function(x,i){return '<button type="button" class="'+(z===x?'on':'')+'" onclick="zuSet('+i+')">'+esc(t('zu_'+i))+'</button>'}).join('')+'</div><p class="small" style="margin-top:6px">'+esc(t('ai_check'))+'</p>';
 }
 function aiText(){
-  var d=draft,p=(d.ph||[]).filter(function(x){return x.d}).slice(0,1).map(function(x){return x.d});
+  var d=draft,p=(d.ph||[]).filter(function(x){return x.d}).slice(0,2).map(function(x){return x.d});
   if(AIB)return;if(!p.length){toast(t('ai_nophoto'));return}
-  var own=d.ai?d.aiOwn:(d.text||'');AIB=true;renderPost();
+  var own=d.ai?d.aiOwn:(d.text||'');AIB=true;renderPost();aiAsk(d,p,own,true);
+}
+function aiAsk(d,p,own,again){
   api('ai_text',{photos:p,text:own}).then(function(r){
+    if(!r.ok&&r.wait&&again&&d===draft){var b=$('aibtn');if(b)b.textContent=t('ai_pause',r.wait);setTimeout(function(){aiAsk(d,p,own,false)},r.wait*1000);return}   /* Minutenlimit: von selbst noch einmal */
     AIB=false;
     if(d!==draft)return;
     if(!r.ok)toast(r.error+(r.code!==undefined?' ('+r.code+')':''));

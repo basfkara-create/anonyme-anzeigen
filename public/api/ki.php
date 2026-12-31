@@ -47,19 +47,22 @@ function ai_tidy(string $t): string {
 
 function act_ai_text(): void {
   need_user(); if (!ai_on()) fail('Diese Funktion ist gerade nicht verfügbar.', 503);
-  $b = body(); $ph = array_slice(array_values(array_filter((array)($b['photos'] ?? []), 'is_string')), 0, ai_prov() === 'groq' ? 1 : 3);   // Groq rechnet jedes Foto teuer auf das Gratis-Limit an
+  $b = body(); $ph = array_slice(array_values(array_filter((array)($b['photos'] ?? []), 'is_string')), 0, ai_prov() === 'groq' ? 2 : 3);   // Groq rechnet jedes Foto teuer auf das Gratis-Limit an, das zweite ist oft das Typenschild
   if (!$ph) fail('Bitte zuerst ein Foto hinzufügen.');
   rate('ai', 15, 3600); rate('aid', 40, 86400);
-  $img = array_map(fn($p) => ['type'=>'image_url', 'image_url'=>['url'=>'data:image/jpeg;base64,'.base64_encode(photo_process($p))]], $ph);   // neu gespeichert: ohne Ortsdaten
+  $img = array_map(fn($p) => ['type'=>'image_url', 'image_url'=>['url'=>'data:image/jpeg;base64,'.base64_encode($p)]], array_map('photo_process', $ph));   // neu gespeichert: ohne Ortsdaten
   if (!ai_budget()) fail('Heute sind keine KI-Vorschläge mehr möglich. Bitte schreibe den Text selbst.', 429);
   $subs = []; foreach (SUBS['Waren'] as $k => $v) $subs[] = $k.' = '.(is_array($v) ? implode(' ', $v) : $v);
   $sys = "Du schreibst Texte für private Kleinanzeigen in Deutschland. Du siehst Fotos eines Gegenstands und eventuell Stichworte des Verkäufers.\n"
     ."Antworte nur mit JSON: {\"ok\":true,\"text\":\"…\",\"sub\":\"…\"}\n"
     ."Regeln für text: Deutsch, sachlich, 1 bis 4 kurze Sätze, höchstens 350 Zeichen. Zuerst, was es ist. Marke und Modell nur nennen, wenn sie auf dem Foto lesbar sind oder in den Stichworten stehen. Nur beschreiben, was sichtbar ist oder in den Stichworten steht.\n"
-    ."Du verkaufst den Gegenstand, du beschreibst nicht das Foto. Nie Untergrund, Hintergrund, Raum, Licht oder zufälligen Inhalt erwähnen. Nie schreiben: zu sehen, abgebildet, auf dem Foto, steht auf, liegt auf. Selbstverständliches weglassen. Lieber ein kurzer Satz als Füllsätze. Nützlich sind Art, Material, Farbe, Ausstattung, Zubehör und wofür man es braucht.\n"
+    ."Du verkaufst den Gegenstand, du beschreibst nicht das Foto. Nie Untergrund, Hintergrund, Raum, Licht oder zufälligen Inhalt erwähnen. Nie schreiben: zu sehen, abgebildet, auf dem Foto, steht auf, liegt auf. Alle Bilder zeigen denselben Gegenstand. Selbstverständliches weglassen. Lieber ein kurzer Satz als Füllsätze. Nützlich sind Art, Material, Farbe, Ausstattung, Zubehör und wofür man es braucht.\n"
+    ."Sehr wichtig: Lies zuerst jede Aufschrift und jedes Typenschild auf allen Bildern genau, auch kleine Schrift. Bei Geräten, Netzteilen, Akkus und Werkzeug gehören Marke, Modell und technische Daten in den Text, bei Netzteilen vor allem Ausgang (Output) in Volt und mA oder A, dann Eingang. Nur eindeutig Lesbares übernehmen, keine Zahl raten.\n"
+    ."Nenne danach mit „z. B. für“ zwei bis drei typische Verwendungen, die zu Bauart und Daten passen, statt allgemeiner Sätze wie „für verschiedene Geräte“. Nie behaupten, dass es zu einem bestimmten Gerät passt. Bei Netzteilen am Ende: Bitte Stecker und Spannung vergleichen.\n"
     ."Schlecht: Hier ist ein weißer Eimer zu sehen. Der Eimer steht auf einem Holzboden. Er hat eine schlichte Form.\n"
     ."Gut: Heller Kunststoffeimer mit Metallbügel. Praktisch für Haushalt, Putzen oder Garten.\n"
     ."Gut: Schreibtischlampe aus schwarzem Metall mit verstellbarem Arm und Schalter am Fuß.\n"
+    ."Beispiel für den Aufbau, die Werte immer vom Bild nehmen: Steckernetzteil [Marke Modell], Ausgang [Volt] / [mA], mit Kabel. Z. B. für LED-Lichterketten, Weihnachtsdeko oder kleine LED-Leuchten. Bitte Stecker und Spannung vergleichen.\n"
     ."Nie etwas sagen über Zustand, Funktion, Alter, Echtheit, Neupreis, Preis, Versand oder Garantie, außer es steht in den Stichworten. Keine Werbesprache, keine Telefonnummern, Links, E-Mail-Adressen, Kennzeichen, Seriennummern, Namen oder Adressen, auch wenn sie auf dem Foto stehen. Personen nie beschreiben.\n"
     ."sub ist genau einer dieser Schlüssel: ".implode('; ', $subs).". Den Schlüssel schenk nur, wenn die Stichworte es sagen.\n"
     ."Wenn kein Gegenstand zum Verkaufen erkennbar ist, das Foto hauptsächlich Personen oder einen Ausweis zeigt oder nackte Haut zu sehen ist: {\"ok\":false}\n"
@@ -72,16 +75,16 @@ function act_ai_text(): void {
     if ($code === 200) break;
     $why .= ($why === '' ? '' : ' | ').$model.': '.$code.' '.mb_substr(trim((string)preg_replace('/\s+/', ' ', $err)), 0, 60);
     if ($code === 0 || $code === 401) break;   // keine Verbindung oder falscher Schluessel: ein anderes Modell hilft nicht
-    if ($code === 429) sleep(1);
   }
   try { if ($why !== '') meta_set('ai_err', mb_substr(time().' '.$code.' '.$why, 0, 190)); } catch (Throwable $e) {}
-  if ($code === 429) fail('Gerade nutzen viele die KI. Versuche es in einer Minute noch einmal oder schreibe den Text selbst.', 429, ['code'=>$code]);
+  if ($code === 429 && !preg_match('/in \d+(\.\d+)?s/', $why.' '.$err)) fail('Heute sind keine KI-Vorschläge mehr möglich. Bitte schreibe den Text selbst.', 429, ['code'=>$code]);
+  if ($code === 429) fail('Gerade nutzen viele die KI. Versuche es in einer Minute noch einmal oder schreibe den Text selbst.', 429, ['code'=>$code, 'wait'=>preg_match('/in (\d+(?:\.\d+)?)s/', $why.' '.$err, $wm) && $wm[1] <= 60 ? (int)ceil((float)$wm[1]) + 1 : 0]);
   if ($code !== 200) fail('Der Vorschlag hat gerade nicht geklappt. Versuche es später noch einmal oder schreibe den Text selbst.', 502, ['code'=>$code]);
   $m = json_decode((string)$r, true)['choices'][0]['message']['content'] ?? '';
   $j = is_string($m) ? json_decode(trim((string)preg_replace('/^```(json)?|```$/m', '', $m)), true) : null;
   $t = is_array($j) && !empty($j['ok']) && is_string($j['text'] ?? null) ? $j['text'] : '';
   $t = (string)preg_replace(['~(https?://|www\.)\S+~iu', '~\S*@\S+~u', '~(\+?\d[\s\-/().]*){8,}~u', '~^\s*Zustand:.*$~mu'], '', $t);
-  $t = ai_tidy(clean($t, 450));
+  $t = ai_tidy(clean(str_replace(['[', ']'], '', $t), 450));
   if (mb_strlen($t) < 10) fail('Auf dem Foto ist kein Gegenstand gut zu erkennen. Bitte schreibe den Text selbst.', 422);
   $s = (string)($j['sub'] ?? '');
   out(['ok'=>true, 'text'=>$t, 'sub'=>isset(SUBS['Waren'][$s]) ? $s : '']);
