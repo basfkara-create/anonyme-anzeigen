@@ -234,7 +234,7 @@ function act_post(): void {
   if (count($keep) + count($newp) > MAX_PHOTOS) fail('Höchstens '.MAX_PHOTOS.' Fotos pro Anzeige.');
   $proc = [];
   foreach ($newp as $p64) { rate('adphoto', 400, 3600); $full = photo_process($p64); $proc[] = [base64_encode($full), base64_encode(photo_thumb($full))]; }
-  $pending = $proc && ($cat === ADULT_CAT || (cfg('photo_premod', true) && !trusted((int)$u['id'])));
+  $pending = $proc && ($cat === ADULT_CAT || $cat === WALK_CAT || (cfg('photo_premod', true) && !trusted((int)$u['id'])));
   if ($old) {
     $oid = (int)$old['id'];
     if ($old['status'] === 'ok' && empty($old['snap'])) snap_save($oid, false);   // erster Vergleichsstand
@@ -248,7 +248,8 @@ function act_post(): void {
     if ($sus !== '') { q("UPDATE ads SET status='hidden', sus=? WHERE id=?", [mb_substr($sus, 0, 60), $oid]); $pending = true; }
     if ($old['status'] === 'hidden') { q("UPDATE ads SET note='' WHERE id=?", [$oid]); $pending = true; }   // zurueckgegeben und korrigiert: wieder in die Warteschlange
     $nt = $old['text'] !== $text && $ch && $ch[2];   // neuer Text: Anzeige bleibt online, Admin bekommt Bescheid
-    if ($pending || $nt) ping_safe($oid, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : ($old['status'] === 'hidden' ? 'Geänderte Anzeige' : ($pending ? ($nt ? 'Neues Foto und neuer Text' : 'Neues Foto in einer Anzeige') : 'Text geändert')));   // war sie online, bleibt sie online, nur die neuen Fotos warten
+    $np = $proc && !$pending; if ($np) q('UPDATE ads SET unseen=1 WHERE id=?', [$oid]);   // vertrauter Verkaeufer: Foto ist gleich online, der Admin sieht es trotzdem
+    if ($pending || $nt || $np) ping_safe($oid, $sus !== '' ? 'VERDACHT („'.$sus.'“)' : ($old['status'] === 'hidden' ? 'Geänderte Anzeige' : ($pending ? ($nt ? 'Neues Foto und neuer Text' : 'Neues Foto in einer Anzeige') : ($np ? ($nt ? 'Neues Foto und neuer Text' : 'Neues Foto') : 'Text geändert'))));   // war sie online, bleibt sie online, nur die neuen Fotos warten
     out(['ok'=>true,'id'=>$oid,'pending'=>(bool)$pending,'online'=>$old['status'] === 'ok' && $sus === '', 'check'=>$sus !== '']);
   }
   $days = max(1, min((int)($b['days'] ?? 1), $lim['maxDays']));

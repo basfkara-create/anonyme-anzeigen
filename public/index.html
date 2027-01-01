@@ -1351,7 +1351,7 @@ function photoPicker(){
   l.forEach(function(x,k){h+='<div class="pkt" data-k="'+k+'"><img src="'+phSrc(x)+'" alt="" draggable="false"><em>✂</em>'+(k===0?'<i>'+esc(t('ph_main'))+'</i>':'')+'<button type="button" onclick="rmPhoto('+k+')">✕</button></div>'});
   if(n<10)h+='<label class="pkt add"><input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(this.files)">+</label><label class="pkt add cam" aria-label="'+esc(t('ph_cam'))+'"><input type="file" accept="image/*" capture="environment" style="display:none" onchange="addPhotos(this.files)"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></label>';
   setTimeout(dragInit,0);
-  return h+'</div>'+(n?'<p class="small" style="margin-bottom:4px">'+esc(t('ph_tap')+(n>1?' '+t('ph_drag'):''))+'</p>':'')+'<p class="small">'+esc(t(ME.trusted&&draft.cat!==ADULT?'ph_note_t':draft.edit&&draft.online?'ph_note_e':'ph_note',n))+'</p>';
+  return h+'</div>'+(n?'<p class="small" style="margin-bottom:4px">'+esc(t('ph_tap')+(n>1?' '+t('ph_drag'):''))+'</p>':'')+'<p class="small">'+esc(t(ME.trusted&&!isPeople(draft.cat)?'ph_note_t':draft.edit&&draft.online?'ph_note_e':'ph_note',n))+'</p>';
 }
 function rmPhoto(k){draft.ph.splice(k,1);renderPost()}
 /* Fotos mit dem Finger oder der Maus sortieren */
