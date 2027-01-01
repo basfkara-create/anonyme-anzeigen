@@ -45,6 +45,13 @@ function ai_tidy(string $t): string {
   return mb_strtoupper(mb_substr($o, 0, 1)).mb_substr($o, 1);
 }
 
+/** Medizingeraet: kein Einsatz am Menschen nahelegen, auch wenn die KI es trotzdem schreibt */
+function ai_med(string $t): string {
+  if (!preg_match('/defi|ekg|beatmung|herzschrittmacher|infusion|absaug|cpap|patient|medizin|rettungsdienst/iu', $t)) return $t;
+  $o = trim((string)preg_replace('/\s*(?:z\.\s?B\.|zum Beispiel|geeignet|praktisch|ideal)\s+(?:für|in|im|bei)\b[^.!?]*[.!?]?/iu', '', $t));
+  return mb_strlen($o) >= 10 ? $o : $t;
+}
+
 function act_ai_text(): void {
   need_user(); if (!ai_on()) fail('Diese Funktion ist gerade nicht verfügbar.', 503);
   $b = body(); $ph = array_slice(array_values(array_filter((array)($b['photos'] ?? []), 'is_string')), 0, ai_prov() === 'groq' ? 2 : 3);   // Groq rechnet jedes Foto teuer auf das Gratis-Limit an, das zweite ist oft das Typenschild
@@ -58,7 +65,7 @@ function act_ai_text(): void {
     ."Regeln für text: Deutsch, sachlich, 1 bis 4 kurze Sätze, höchstens 350 Zeichen. Zuerst, was es ist. Marke und Modell nur nennen, wenn sie auf dem Foto lesbar sind oder in den Stichworten stehen. Nur beschreiben, was sichtbar ist oder in den Stichworten steht.\n"
     ."Du verkaufst den Gegenstand, du beschreibst nicht das Foto. Nie Untergrund, Hintergrund, Raum, Licht oder zufälligen Inhalt erwähnen. Nie schreiben: zu sehen, abgebildet, auf dem Foto, steht auf, liegt auf. Alle Bilder zeigen denselben Gegenstand. Selbstverständliches weglassen. Lieber ein kurzer Satz als Füllsätze. Nützlich sind Art, Material, Farbe, Ausstattung, Zubehör und wofür man es braucht.\n"
     ."Sehr wichtig: Lies zuerst jede Aufschrift und jedes Typenschild auf allen Bildern genau, auch kleine Schrift. Bei Geräten, Netzteilen, Akkus und Werkzeug gehören Marke, Modell und technische Daten in den Text, bei Netzteilen vor allem Ausgang (Output) in Volt und mA oder A, dann Eingang. Achte genau auf Kommastellen (4,5 V ist nicht 5 V) und vergleiche mit der Modellnummer, in der oft Volt und mA stecken (045 = 4,5 V, 120 = 12 V). Passt es nicht zusammen, die Zahl weglassen. Nur eindeutig Lesbares übernehmen, keine Zahl raten.\n"
-    ."Nenne danach mit „z. B. für“ zwei bis drei typische Verwendungen, die zu Bauart und Daten passen, statt allgemeiner Sätze wie „für verschiedene Geräte“. Nie behaupten, dass es zu einem bestimmten Gerät passt. Bei Netzteilen am Ende: Bitte Stecker und Spannung vergleichen.\n"
+    ."Nenne danach mit „z. B. für“ zwei bis drei typische Verwendungen, die zu Bauart und Daten passen, statt allgemeiner Sätze wie „für verschiedene Geräte“. Nie behaupten, dass es zu einem bestimmten Gerät passt. Ausnahme Medizingeräte (Defibrillator, EKG, Beatmung, Infusion, Blutdruck, Absauger und Ähnliches): nie eine Verwendung, einen Einsatzort oder Patienten nennen, nur Gerät, Marke, Modell und sichtbares Zubehör. Bei Netzteilen am Ende: Bitte Stecker und Spannung vergleichen.\n"
     ."Schlecht: Hier ist ein weißer Eimer zu sehen. Der Eimer steht auf einem Holzboden. Er hat eine schlichte Form.\n"
     ."Gut: Heller Kunststoffeimer mit Metallbügel. Praktisch für Haushalt, Putzen oder Garten.\n"
     ."Gut: Schreibtischlampe aus schwarzem Metall mit verstellbarem Arm und Schalter am Fuß.\n"
@@ -85,6 +92,7 @@ function act_ai_text(): void {
   $t = is_array($j) && !empty($j['ok']) && is_string($j['text'] ?? null) ? $j['text'] : '';
   $t = (string)preg_replace(['~(https?://|www\.)\S+~iu', '~\S*@\S+~u', '~(\+?\d[\s\-/().]*){8,}~u', '~^\s*Zustand:.*$~mu'], '', $t);
   $t = ai_tidy(clean(str_replace(['[', ']'], '', $t), 450));
+  $t = ai_med($t);
   if (mb_strlen($t) < 10) fail('Auf dem Foto ist kein Gegenstand gut zu erkennen. Bitte schreibe den Text selbst.', 422);
   $s = (string)($j['sub'] ?? '');
   out(['ok'=>true, 'text'=>$t, 'sub'=>isset(SUBS['Waren'][$s]) ? $s : '']);
