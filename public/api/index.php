@@ -212,7 +212,7 @@ function act_post(): void {
     if ($cat === ADULT_CAT && $want === null) fail('Bitte „Ich suche“ wählen.');
     $byear = (int)($b['byear'] ?? 0);
     if ($byear < 1920 || $byear > (int)date('Y') - 19) fail('Geburtsjahr nicht zulässig (nur Erwachsene).');
-    $tl = array_values(array_unique(array_filter((array)($b['tags'] ?? []), fn($x) => is_string($x) && in_array($x, TAGS, true))));
+    $tl = array_values(array_unique(array_filter((array)($b['tags'] ?? []), fn($x) => is_string($x) && in_array($x, TAGS, true) && ($cat === ADULT_CAT || !in_array($x, TAGS18, true)))));
     if (count($tl) > 4) fail('Bitte höchstens 4 Merkmale wählen.');
     if ($tl) $tags = ','.implode(',', $tl).',';
     $kind = 'biete';

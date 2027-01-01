@@ -757,7 +757,7 @@ function editAd(id){
   var a=null;ME.ads.forEach(function(x){if(x.id===id)a=x});if(!a)return;
   draft={edit:id,cat:a.cat,sub:a.sub||'',subMan:!!a.sub,price:a.price===null||a.price===undefined?'':(a.price/100).toLocaleString('de-DE',{minimumFractionDigits:a.price%100?2:0}),vb:!!a.vb,kind:a.kind||'biete',g:a.g||'',want:a.want||'',year:a.byear?String(a.byear):'',text:a.text,city:a.city,days:1,echt:!!a.echt_on,reply:a.reply_mode||'site',nick:a.nick,tags:(a.tags||[]).slice(),ph:(a.photos||[]).map(function(i){return {id:i}}),online:a.status==='ok',note:a.note||''};
   if(a.fin!==null&&typeof a.fin!=='undefined')draft.fin=a.fin;
-  step=1;$('postsheet').scrollTop=0;renderPost();openO('o-post');
+  step=1;renderPost();openO('o-post');$('postsheet').scrollTop=0;
 }
 /* Reservieren: fuer einen Kontakt aus dem Chat oder allgemein */
 function resvAsk(id){
@@ -794,7 +794,7 @@ function openPost(cat){
     draft={cat:(tab&&tab!==ADULT)?tab:'Waren',kind:'biete',g:'',want:'',year:'',text:'',city:$('region').value,days:ME.status==='verified'?7:1,reply:ME.status==='verified'?'mail':'site',nick:(tab!==ADULT&&store('nick'))||randNick(),keep:!!store('nick'),tags:[]};
     if(tab===ADULT)draft.cat=ADULT;
     if(cat)draft.cat=cat;
-    step=1;renderPost();openO('o-post');
+    step=1;renderPost();openO('o-post');$('postsheet').scrollTop=0;   /* erst nach dem Oeffnen, sonst bleibt die alte Stelle */
   });
 }
 function steps(n){var s='<div class="steps">';for(var i=1;i<=4;i++)s+='<i class="'+(i<=n?'on':'')+'"></i>';return s+'</div>'}
@@ -848,7 +848,10 @@ function catNick(){var k=store('nick');if(!k)return;if(draft.cat===ADULT&&draft.
 function segCat(){return '<div class="seg">'+CATS.map(function(c,i){return '<button class="'+(draft.cat===c?'on':'')+'" onclick="if(draft.cat!==CATS['+i+']){draft.sub=\'\';draft.subMan=false}draft.cat=CATS['+i+'];catNick();renderPost()">'+esc(t(CATKEY[c]))+'</button>'}).join('')+'</div>'}
 function yearOpts(){var y=new Date().getFullYear(),h='<option value="">'+esc(t('age_pick'))+'</option>';for(var i=y-19;i>=y-90;i--)h+='<option'+(String(i)===String(draft.year)?' selected':'')+'>'+i+'</option>';return h}
 function segFin(){var v=draft.fin;return '<div class="seg"><button class="'+(v===false?'on':'')+'" onclick="draft.fin=false;renderPost()">'+esc(t('p_fin_n'))+'</button><button class="'+(v===true?'on':'')+'" onclick="draft.fin=true;renderPost()">'+esc(t('p_fin_y'))+'</button></div><p class="small" style="margin-top:6px">'+esc(t('p_fin_note'))+'</p>'+(ME.echt?'<label class="sw" style="margin:12px 0"><input type="checkbox"'+(draft.echt?' checked':'')+' onchange="draft.echt=this.checked"> <span>'+esc(t('ec_opt'))+'</span></label>':'')}
-function segTags(){return '<div class="seg">'+TAGK.map(function(k){var on=draft.tags.indexOf(k)>=0;return '<button class="'+(on?'on':'')+'" onclick="toggleTag(\''+k+'\')">'+esc(t('t_'+k))+'</button>'}).join('')+'</div>'}
+/* Merkmale aus dem 18+-Bereich gehoeren nicht zu Spaziergang & Treffen */
+var PST=0,TAG18=['fetisch','paare','massage','freundschaft','einmalig'];
+function tagsFor(c){return c===ADULT?TAGK:TAGK.filter(function(k){return TAG18.indexOf(k)<0})}
+function segTags(){draft.tags=draft.tags.filter(function(k){return tagsFor(draft.cat).indexOf(k)>=0});return '<div class="seg">'+tagsFor(draft.cat).map(function(k){var on=draft.tags.indexOf(k)>=0;return '<button class="'+(on?'on':'')+'" onclick="toggleTag(\''+k+'\')">'+esc(t('t_'+k))+'</button>'}).join('')+'</div>'}
 function toggleTag(k){var i=draft.tags.indexOf(k);if(i>=0)draft.tags.splice(i,1);else if(draft.tags.length<4)draft.tags.push(k);renderPost()}
 function maxDays(){return draft.reply==='site'?3:ME.limits.maxDays}
 /* Bearbeiten: ein einziger Bildschirm statt vier Schritte */
@@ -1040,7 +1043,7 @@ function renderPost(){
     h+='<label class="sw" style="margin-top:14px"><input type="checkbox" id="cons" onchange="$(\'pub\').disabled=!this.checked"> '+esc(t(isPeople(draft.cat)?'p_consent':'p_consent_g'))+'</label>';
     h+='<div class="foot"><button class="btn ghost" onclick="step=3;renderPost()">'+esc(t('back'))+'</button><button class="btn" id="pub" disabled onclick="publish()">'+esc(draft.edit?t('p_save'):t('p_pub'))+'</button></div>';
   }
-  s.innerHTML=h;taFit(s.querySelector('textarea'));
+  s.innerHTML=h;taFit(s.querySelector('textarea'));if(PST!==step){PST=step;s.scrollTop=0}   /* neuer Schritt beginnt oben */
   if($('pcity'))placeInput($('pcity'),draft.city,function(v){draft.city=v});
 }
 /* ---------- Foto zuschneiden und drehen: passiert nur im Geraet ---------- */

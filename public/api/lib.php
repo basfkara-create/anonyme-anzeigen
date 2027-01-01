@@ -15,6 +15,7 @@ const CATS = ['Waren','Dienste','Spaziergang & Treffen','Kennenlernen 18+'];
 const PER_PAGE = 20;
 const ADULT_CAT = 'Kennenlernen 18+';
 const WALK_CAT = 'Spaziergang & Treffen';
+const TAGS18 = ['fetisch','paare','massage','freundschaft','einmalig'];   // nur im 18+-Bereich
 const TAGS = ['fetisch','paare','massage','freundschaft','einmalig','beziehung','nurchat','spaziergang','ausgehen','ichsahdich'];
 const REASONS = ['Fordert Geld','Betrug / Fake','Minderjährig','Gestohlene Fotos / Daten','Beleidigung / Drohung / Mobbing','Anderes'];
 const CITIES = [
