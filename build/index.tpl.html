@@ -648,7 +648,7 @@ function exampleCards(){
     var tg=(EXTAGS[c]||[]).map(function(k){return '<span class="tag tg">'+esc(t('t_'+k))+'</span>'}).join('');
     var fin=c===ADULT?'<span class="tag free">'+esc(t('fin_n'))+'</span>':'';
     var ek=EXKEY[c].slice(3),vo=voCan()&&c!==ADULT;
-    return '<div class="card exm"><div class="row"><div class="av" style="background:#4f46e5">T</div><div class="meta"><div class="name">'+esc(t('ex_nick'))+'</div><div class="sub">'+esc(t('ex_label'))+'</div></div></div>'+(vo?'<button type="button" class="exv" onclick="openPost(CATS['+CATS.indexOf(c)+'])"><i class="mic">'+MIC+'</i><span><b style="font-style:normal">'+esc(t('exs'))+'</b>„'+esc(t('exs_'+ek))+'“</span></button><div class="exw">↓ '+esc(t('exw'))+'</div>':'')+'<div class="txt'+(vo?' exr':'')+'">'+esc(t(vo?'exr_'+ek:EXKEY[c])).replace(/\n/g,'<br>')+'</div><div class="tags"><span class="tag ex">'+esc(t('ex_label'))+'</span><span class="tag">'+esc(t(CATKEY[c]))+'</span>'+tg+fin+'</div><div class="hint">'+esc(t('ex_hint'))+'</div>'+(vo?'<button type="button" class="btn ghost" style="margin-top:10px" onclick="openPost(CATS['+CATS.indexOf(c)+'])">'+esc(t('ext'))+'</button>':'')+'</div>';
+    return '<div class="card exm"><div class="row"><div class="av" style="background:#4f46e5">T</div><div class="meta"><div class="name">'+esc(t('ex_nick'))+'</div><div class="sub">'+esc(t('ex_label'))+'</div></div></div>'+(vo?'<button type="button" class="exv" onclick="openPost(CATS['+CATS.indexOf(c)+'],true)"><i class="mic">'+MIC+'</i><span><b style="font-style:normal">'+esc(t('exs'))+'</b>„'+esc(t('exs_'+ek))+'“</span></button><div class="exw">↓ '+esc(t('exw'))+'</div>':'')+'<div class="txt'+(vo?' exr':'')+'">'+esc(t(vo?'exr_'+ek:EXKEY[c])).replace(/\n/g,'<br>')+'</div><div class="tags"><span class="tag ex">'+esc(t('ex_label'))+'</span><span class="tag">'+esc(t(CATKEY[c]))+'</span>'+tg+fin+'</div><div class="hint">'+esc(t('ex_hint'))+'</div>'+(vo?'<button type="button" class="btn ghost" style="margin-top:10px" onclick="openPost(CATS['+CATS.indexOf(c)+'],true)">'+esc(t('ext'))+'</button>':'')+'</div>';
   }).join('');
 }
 /* Seiten: immer 9 Zahlen ohne Luecken-Punkte: die erste, die letzte und mindestens 3 vor und 3 zurueck */
@@ -787,13 +787,14 @@ function delAd2(id,sure){if(!sure&&!confirm(t('del_q')))return;api('ad_delete',{
 /* ---------- Anzeige aufgeben ---------- */
 function randNick(){var w=['Adler','Amsel','Biber','Dachs','Delfin','Drossel','Falke','Fink','Hamster','Hase','Hecht','Igel','Iltis','Käfer','Kater','Koala','Kranich','Lachs','Libelle','Luchs','Marder','Meise','Otter','Panda','Pinguin','Rabe','Reh','Robbe','Schwan','Specht','Star','Storch','Tiger','Uhu','Wal','Wiesel','Wolf','Zebra','Ziege','Fuchs','Eule','Möwe','Hirsch','Waschbär','Bär','Dackel','Elch','Gecko','Hummel','Lama','Maulwurf','Panther','Schildkröte','Seehund','Spatz'];return w[Math.floor(Math.random()*w.length)]+Math.floor(10+Math.random()*89)}
 function isPeople(c){return c===ADULT||c===WALK}
-function openPost(cat){
+function openPost(cat,tr){
   voStop(false);
   api('me').then(function(r){
     if(r.ok){ME=r;adult=!!r.adult}
     draft={cat:(tab&&tab!==ADULT)?tab:'Waren',kind:'biete',g:'',want:'',year:'',text:'',city:$('region').value,days:ME.status==='verified'?7:1,reply:ME.status==='verified'?'mail':'site',nick:(tab!==ADULT&&store('nick'))||randNick(),keep:!!store('nick'),tags:[]};
     if(tab===ADULT)draft.cat=ADULT;
     if(cat)draft.cat=cat;
+    draft.try=!!tr&&voUse();
     step=1;renderPost();openO('o-post');$('postsheet').scrollTop=0;   /* erst nach dem Oeffnen, sonst bleibt die alte Stelle */
   });
 }
@@ -926,11 +927,11 @@ var VO={st:''},VOMAX=60;
 function voCan(){return ME.ai==='groq'&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
 function voUse(){return voCan()&&draft.cat!==ADULT&&!draft.edit}
 function voTime(){var s=Math.min(VOMAX,Math.floor((Date.now()-VO.t0)/1000));return '0:'+(s<10?'0':'')+s+' / 1:00'}
-function voBox(big){
+function voBox(big,solo){
   if(!voUse())return '';
   if(VO.st==='rec')return '<div class="vob"><button type="button" class="mic rec" aria-label="'+esc(t('vo_ok'))+'" onclick="voStop(true)">'+MIC+'</button><b>'+esc(t('vo_rec'))+'</b><p class="small" id="votm">'+voTime()+'</p><button type="button" class="btn" onclick="voStop(true)">'+esc(t('vo_ok'))+'</button><button type="button" class="link" onclick="voStop(false);renderPost()">'+esc(t('cancel'))+'</button></div>';
   if(VO.st)return '<div class="vob"><div class="mic work">'+MIC+'</div><b>'+esc(t(VO.st==='work'?'vo_work':'loading'))+'</b></div>';
-  if(big)return '<div class="vob"><button type="button" class="mic" aria-label="'+esc(t('vo_t'))+'" onclick="voStart()">'+MIC+'</button><b>'+esc(t('vo_t'))+'</b><p class="small">'+esc(t('vo_l'))+'</p><p class="small">'+esc(t('vo_note'))+'</p></div><div class="voo">'+esc(t('vo_or'))+'</div>';
+  if(big)return '<div class="vob"><button type="button" class="mic" aria-label="'+esc(t('vo_t'))+'" onclick="voStart()">'+MIC+'</button><b>'+esc(t('vo_t'))+'</b><p class="small">'+esc(t('vo_l'))+'</p><p class="small">'+esc(t('vo_note'))+'</p></div>'+(solo?'':'<div class="voo">'+esc(t('vo_or'))+'</div>');
   return '<div class="aib"><button type="button" class="btn ghost" onclick="voStart()">'+MIC+esc(t(draft.heard?'vo_more':'vo_btn'))+'</button>'+(draft.heard?'<button type="button" class="link" onclick="voUndo()">'+esc(t('vo_undo'))+'</button>':'')+'</div><p class="small" style="margin:6px 0 8px">'+esc(t('vo_note'))+'</p>';
 }
 function voInfo(){
@@ -971,9 +972,9 @@ function voSend(v){
       d.text=r.text;d.heard=r.heard;d.ask=r.ask;
       if(r.cat&&d.subMan!==true&&d.cat!==WALK&&(step===1||r.cat!==WALK)){d.cat=r.cat;d.sub=r.sub;d.subMan=r.sub?'ai':false}
       if(r.price)d.price=r.price;if(r.vb)d.vb=true;
-      if(step===1&&!isPeople(d.cat)&&!stepErr(1))step=2;
+      if(d.try)d.tryOk=true;else if(step===1&&!isPeople(d.cat)&&!stepErr(1))step=2;
       renderPost();
-      if(r.raw)toast(t('vo_raw'));else if(step===1&&isPeople(d.cat))toast(t('vo_ppl'));
+      if(r.raw)toast(t('vo_raw'));else if(step===1&&isPeople(d.cat)&&!d.try)toast(t('vo_ppl'));
       if(r.city)voCity(d,r.city);
     });
   };
@@ -993,11 +994,21 @@ function aiUndo(){draft.text=draft.aiOwn||'';draft.ai=false;if(draft.subMan==='a
 /* Textfeld waechst mit, damit der ganze Text zu sehen ist */
 function taFit(e){if(!e||!e.scrollHeight)return;var o=$('postsheet'),y=o.scrollTop;e.style.height='auto';e.style.height=Math.max(96,e.scrollHeight+e.offsetHeight-e.clientHeight)+'px';o.scrollTop=y}
 function tArea(){return '<textarea class="in" id="ptext" maxlength="600"'+(AIB||VO.st==='work'?' disabled':'')+' oninput="draft.text=this.value;taFit(this);autoSub()">'+esc(draft.text||'')+'</textarea>'}
+/* "Selbst ausprobieren": zuerst nur das Mikrofon, dann der fertige Text, erst danach das Formular. Zum Zurueckbauen: diesen Commit mit git revert aufheben */
+function tryBox(){
+  var h='<h2>'+esc(t(draft.tryOk?'try_ok':'try_t'))+'</h2>';
+  if(draft.tryOk&&!VO.st)return h+'<p class="lead">'+esc(t('try_ok_l'))+'</p>'+tArea()+voInfo()+'<div class="foot"><button class="btn ghost" onclick="tryAgain()">'+esc(t('try_again'))+'</button><button class="btn" onclick="tryNext()">'+esc(t('next'))+'</button></div>';
+  return h+(VO.st?'':'<p class="lead">'+esc(t('try_eg'))+' <i>„'+esc(t('exs_'+EXKEY[draft.cat].slice(3)))+'“</i></p>')+voBox(true,true)+(VO.st?'':'<div class="foot"><button class="btn ghost" style="width:100%" onclick="tryEnd()">'+esc(t('try_self'))+'</button></div>');
+}
+function tryEnd(){draft.try=false;renderPost();$('postsheet').scrollTop=0}
+function tryAgain(){voUndo();draft.tryOk=false;renderPost()}
+function tryNext(){var p=isPeople(draft.cat);draft.try=false;if(!p&&!stepErr(1))step=2;renderPost();$('postsheet').scrollTop=0;if(p)toast(t('vo_ppl'))}
 function renderPost(){
   if(VO.st&&!voUse())voStop(false);
   if(draft.edit){step=1;renderEdit();return}
   var h=steps(step),s=$('postsheet');
-  if(step===1){
+  if(step===1&&draft.try&&voUse())h=tryBox();
+  else if(step===1){
     h+='<h2>'+esc(t('p_what'))+'</h2><p class="lead">'+esc(t('p_lead'))+'</p>'+voBox(true);
     h+='<label class="f">'+esc(t('p_cat'))+'</label>'+(draft.edit?'<p class="small">'+esc(t(CATKEY[draft.cat]))+'</p>':segCat());
     if(isPeople(draft.cat)){
