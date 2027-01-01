@@ -1623,7 +1623,7 @@ api('cities').then(function(r){
 /* ---------- Pfeil: nach oben, ueberall wo es lang wird. Im Gespraech nach unten zur neuesten Nachricht ---------- */
 var topEl=null;
 function topBox(){
-  if($('o-lb').classList.contains('on')||$('o-crop').classList.contains('on'))return {hide:1};
+  if($('o-lb').classList.contains('on')||$('o-crop').classList.contains('on')||$('o-post').classList.contains('on'))return {hide:1};   /* im Formular verdeckt der Pfeil Knoepfe wie VB */
   var ov=document.querySelectorAll('.ov.on .sheet');if(ov.length){var q=ov[ov.length-1],rest=q.scrollHeight-q.scrollTop-q.clientHeight;return {el:q,b:Math.max(18,150-rest)}}   /* unten rechts, am Ende ueber die Knoepfe gehoben */
   if($('o-thread').classList.contains('on'))return {el:$('cbox'),b:86,down:1};
   return {el:document.scrollingElement||document.documentElement,b:84};
