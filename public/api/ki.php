@@ -110,12 +110,14 @@ function ai_strip(string $t): string { return (string)preg_replace(['~(https?://
 function act_ai_voice(): void {
   need_user(); if (ai_prov() !== 'groq') fail('Diese Funktion ist gerade nicht verfügbar.', 503);
   $b = body(); if (($b['cat'] ?? '') === ADULT_CAT) fail('Diese Funktion ist gerade nicht verfügbar.', 503);   // im Bereich 18+ geht keine Stimme an einen fremden Dienst
+  $said = is_string($b['said'] ?? null) ? ai_strip(clean($b['said'], 1500)) : '';   // schon im Browser mitgeschrieben
   $ext = (string)($b['ext'] ?? ''); $bin = is_string($b['audio'] ?? null) ? base64_decode($b['audio'], true) : false;
-  if (!in_array($ext, ['webm', 'mp4', 'ogg'], true) || $bin === false || strlen($bin) < 500 || strlen($bin) > 4000000) fail('Die Aufnahme hat nicht geklappt. Bitte sprich noch einmal.');
+  if ($said === '' && (!in_array($ext, ['webm', 'mp4', 'ogg'], true) || $bin === false || strlen($bin) < 500 || strlen($bin) > 4000000)) fail('Die Aufnahme hat nicht geklappt. Bitte sprich noch einmal.');
   rate('ai', 15, 3600); rate('aid', 40, 86400);
   if (!ai_budget()) fail('Heute sind keine KI-Vorschläge mehr möglich. Bitte schreibe den Text selbst.', 429);
   $note = function (string $m, int $c, string $e): void { try { meta_set('ai_err', mb_substr(time().' '.$c.' '.$m.': '.$c.' '.mb_substr(trim((string)preg_replace('/\s+/', ' ', $e)), 0, 60), 0, 190)); } catch (Throwable $x) {} };
-  foreach (['whisper-large-v3', 'whisper-large-v3-turbo'] as $model) {
+  [$code, $heard, $err, $spoken] = [200, $said, '', 'de'];
+  if ($said === '') foreach (['whisper-large-v3', 'whisper-large-v3-turbo'] as $model) {
     [$code, $heard, $err, $spoken] = ai_hear($model, $bin, $ext);
     if ($code === 200) break;
     $note($model, $code, $err); if ($code === 0 || $code === 401) break;
@@ -153,6 +155,8 @@ function act_ai_voice(): void {
   if ($de !== '' && ($j['use'] ?? '') === 'B') $heard = $de;
   $s = fn(string $k, int $n): string => is_scalar($j[$k] ?? null) ? clean((string)$j[$k], $n) : '';
   $t = clean(ai_strip(str_replace(['[', ']'], '', $s('text', 700))), 600);
+  // Nicht als Anzeige erkannt: das Gesagte trotzdem zeigen, der Mensch entscheidet (verbotene Inhalte prueft das Veroeffentlichen)
+  if ((empty($j['ok']) || mb_strlen($t) < 10) && mb_strlen(trim($heard)) >= 6) out(['ok'=>true, 'raw'=>true, 'text'=>clean(($old !== '' ? $old."\n" : '').$heard, 600), 'heard'=>$heard, 'cat'=>'', 'sub'=>'', 'price'=>'', 'vb'=>false, 'city'=>'', 'ask'=>'']);
   if (empty($j['ok']) || mb_strlen($t) < 10) fail('Daraus konnte ich keine Anzeige machen. Sag kurz, was du suchst oder anbietest.', 422);
   $cat = $sub = ''; $k = explode('/', $s('cat', 60), 2);
   if ($k[0] === 'treffen') $cat = WALK_CAT; elseif (isset($k[1], SUBS[$k[0]][$k[1]])) [$cat, $sub] = $k;

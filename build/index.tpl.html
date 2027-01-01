@@ -76,6 +76,7 @@ main{padding:10px 14px}
 .mic{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:0;padding:0;background:var(--acc);color:#fff}.mic svg{width:22px;height:22px}button.mic{cursor:pointer}
 .vob{background:#e6f4f2;border:1px solid #b7dcd7;border-radius:16px;padding:16px 14px;margin:0 0 4px;text-align:center}.vob .mic{width:72px;height:72px;margin:0 auto 10px}.vob .mic svg{width:34px;height:34px}.vob b{display:block;font-size:17px}.vob p{margin:4px 0 0}.vob .btn{margin-top:12px;min-width:140px}.vob .link{display:block;margin:6px auto 0;padding:8px}
 .vob .mic.rec{background:var(--bad);animation:vop 1.4s infinite}.vob .mic.work{opacity:.55}@keyframes vop{0%{box-shadow:0 0 0 0 rgba(185,28,28,.45)}100%{box-shadow:0 0 0 18px rgba(185,28,28,0)}}@media(prefers-reduced-motion:reduce){.vob .mic.rec{animation:none}}
+.vlive{text-align:left;white-space:pre-wrap;min-height:84px;max-height:220px;overflow:auto;margin:12px 0 0;font-size:17px;line-height:1.4}.vlive.leer{color:var(--mute)}.vol{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:10px}.aib .vol{margin:0}
 .voo{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:14px 0 0}.voo:before,.voo:after{content:'';flex:1;height:1px;background:var(--line)}
 .aib .btn .ic{width:17px;height:17px;vertical-align:-3px;margin-right:4px}
 .card.exm .hint{font-size:13px;color:var(--mute);margin-top:8px}
@@ -923,15 +924,50 @@ function aiAsk(d,p,own,again){
 /* ---------- Einsprechen: Mikrofon nur nach Antippen, hoechstens 60 s, vor dem Veroeffentlichen sieht man immer den Text ---------- */
 var MIC='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M8.5 21.5h7"/></svg>';
 var VO={st:''},VOMAX=60;
-function voCan(){return ME.ai==='groq'&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
+/* Diktieren im Browser wie bei Meet2U: die Woerter erscheinen sofort. Gibt es das nicht, wird aufgenommen wie bisher */
+var SRC=window.SpeechRecognition||window.webkitSpeechRecognition,SROFF=false;
+var VL=[['de','de-DE','Deutsch'],['uk','uk-UA','Українська'],['ru','ru-RU','Русский'],['en','en-US','English'],['tr','tr-TR','Türkçe'],['pl','pl-PL','Polski'],['ro','ro-RO','Română'],['ar','ar-SA','العربية'],['it','it-IT','Italiano'],['es','es-ES','Español'],['fr','fr-FR','Français']];
+function srOn(){return !!SRC&&!SROFF}
+function voLang(){var k=store('micl')||L;return VL.filter(function(x){return x[0]===k})[0]||VL[0]}
+function voLangSel(){return srOn()?'<label class="vol">'+esc(t('vo_lang'))+' <select class="sel" onchange="voLangSet(this.value)">'+VL.map(function(x){return '<option value="'+x[0]+'"'+(voLang()===x?' selected':'')+'>'+esc(x[2])+'</option>'}).join('')+'</select></label>':''}
+function voLangSet(k){store('micl',k);if(VO.st==='live'){VO.done=VO.txt;if(VO.sr)try{VO.sr.stop()}catch(e){}}}
+function voShow(){var e=$('vlive');if(!e)return;var b=(draft.text||'').trim();e.textContent=(b?b+'\n':'')+(VO.txt||'')||t('vo_see');e.classList.toggle('leer',!b&&!VO.txt);e.scrollTop=e.scrollHeight}
+function voLive(){
+  var v=VO={st:'live',want:true,done:'',txt:'',quick:0,t0:Date.now()};renderPost();voShow();
+  v.tm=setTimeout(function(){if(VO===v)voStop(true)},120000);
+  (function go(){
+    if(VO!==v||!v.want)return;
+    var r=new SRC(),s0=Date.now();r.lang=voLang()[1];r.interimResults=true;r.continuous=true;
+    r.onresult=function(e){
+      if(VO!==v||v.st!=='live')return;var p=[],i,x;
+      for(i=0;i<e.results.length;i++){x=(e.results[i][0].transcript||'').trim();if(!x)continue;var q=p[p.length-1];   /* Android schickt den Anfang oft noch einmal mit */
+        if(q&&x.toLowerCase().indexOf(q.toLowerCase())===0)p[p.length-1]=x;else p.push(x)}
+      v.txt=(v.done+' '+p.join(' ')).trim();voShow();
+    };
+    r.onerror=function(e){v.err=e&&e.error;if(v.err==='not-allowed'||v.err==='service-not-allowed'||v.err==='language-not-supported'||v.err==='audio-capture')v.want=false};
+    r.onend=function(){
+      if(VO!==v||v.st!=='live')return;v.sr=null;v.done=v.txt;v.quick=Date.now()-s0<800?v.quick+1:0;
+      if(v.want&&v.quick<4){setTimeout(go,150);return}
+      if(v.txt){voStop(true);return}
+      voStop(false);
+      if(v.err==='not-allowed'){renderPost();toast(t('vo_den'));return}
+      if(v.err==='audio-capture'){renderPost();toast(t('vo_nomic'));return}
+      if(navigator.mediaDevices&&window.MediaRecorder)SROFF=true;   /* dieser Browser kann es nicht wirklich: ab jetzt aufnehmen, mit dem passenden Hinweis */
+      renderPost();toast(t('vo_alt'));
+    };
+    try{r.start();v.sr=r}catch(e){voStop(false);renderPost();toast(t('e_vo2'))}
+  })();
+}
+function voCan(){return ME.ai==='groq'&&!!(srOn()||navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
 function voUse(){return voCan()&&draft.cat!==ADULT&&!draft.edit}
 function voTime(){var s=Math.min(VOMAX,Math.floor((Date.now()-VO.t0)/1000));return '0:'+(s<10?'0':'')+s+' / 1:00'}
 function voBox(big){
   if(!voUse())return '';
+  if(VO.st==='live')return '<div class="vob"><button type="button" class="mic rec" aria-label="'+esc(t('vo_ok'))+'" onclick="voStop(true)">'+MIC+'</button><b>'+esc(t('vo_rec'))+'</b><div class="in vlive" id="vlive" aria-live="polite"></div><button type="button" class="btn" onclick="voStop(true)">'+esc(t('vo_ok'))+'</button><button type="button" class="link" onclick="voStop(false);renderPost()">'+esc(t('cancel'))+'</button>'+voLangSel()+'</div>';
   if(VO.st==='rec')return '<div class="vob"><button type="button" class="mic rec" aria-label="'+esc(t('vo_ok'))+'" onclick="voStop(true)">'+MIC+'</button><b>'+esc(t('vo_rec'))+'</b><p class="small" id="votm">'+voTime()+'</p><button type="button" class="btn" onclick="voStop(true)">'+esc(t('vo_ok'))+'</button><button type="button" class="link" onclick="voStop(false);renderPost()">'+esc(t('cancel'))+'</button></div>';
-  if(VO.st)return '<div class="vob"><div class="mic work">'+MIC+'</div><b>'+esc(t(VO.st==='work'?'vo_work':'loading'))+'</b></div>';
-  if(big)return '<div class="vob"><button type="button" class="mic" aria-label="'+esc(t('vo_t'))+'" onclick="voStart()">'+MIC+'</button><b>'+esc(t('vo_t'))+'</b><p class="small">'+esc(t('vo_l'))+'</p><p class="small">'+esc(t('vo_note'))+'</p></div><div class="voo">'+esc(t('vo_or'))+'</div>';
-  return '<div class="aib"><button type="button" class="btn ghost" onclick="voStart()">'+MIC+esc(t(draft.heard?'vo_more':'vo_btn'))+'</button>'+(draft.heard?'<button type="button" class="link" onclick="voUndo()">'+esc(t('vo_undo'))+'</button>':'')+'</div><p class="small" style="margin:6px 0 8px">'+esc(t('vo_note'))+'</p>';
+  if(VO.st)return '<div class="vob"><div class="mic work">'+MIC+'</div><b>'+esc(t(VO.st==='work'?'vo_work':'loading'))+'</b>'+(VO.txt?'<div class="in vlive">'+esc(VO.txt)+'</div>':'')+'</div>';
+  if(big)return '<div class="vob"><button type="button" class="mic" aria-label="'+esc(t('vo_t'))+'" onclick="voStart()">'+MIC+'</button><b>'+esc(t('vo_t'))+'</b><p class="small">'+esc(t('vo_l'))+'</p>'+voLangSel()+'<p class="small">'+esc(t(srOn()?'vo_note2':'vo_note'))+'</p></div>'+(draft.text?tArea()+voInfo()+(draft.heard?'<button type="button" class="link" onclick="voUndo()">'+esc(t('vo_undo'))+'</button>':''):'')+'<div class="voo">'+esc(t('vo_or'))+'</div>';
+  return '<div class="aib"><button type="button" class="btn ghost" onclick="voStart()">'+MIC+esc(t(draft.heard?'vo_more':'vo_btn'))+'</button>'+(draft.heard?'<button type="button" class="link" onclick="voUndo()">'+esc(t('vo_undo'))+'</button>':'')+voLangSel()+'</div><p class="small" style="margin:6px 0 8px">'+esc(t(srOn()?'vo_note2':'vo_note'))+'</p>';
 }
 function voInfo(){
   if(!draft.heard||VO.st)return '';
@@ -939,6 +975,7 @@ function voInfo(){
 }
 function voStart(){
   if(VO.st||AIB)return;
+  if(srOn()){voLive();return}
   var v=VO={st:'ask',ch:[]};renderPost();
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}}).then(function(sm){
     if(VO!==v){sm.getTracks().forEach(function(x){x.stop()});return}   /* inzwischen geschlossen */
@@ -952,6 +989,13 @@ function voStart(){
 /* send=false: Aufnahme verwerfen, nichts wird geschickt */
 function voStop(send){
   var v=VO;if(!v.st||(v.st==='work'&&send))return;
+  if(v.st==='live'){
+    clearTimeout(v.tm);v.want=false;var sr=v.sr;v.sr=null;
+    if(!send){VO={st:''};if(sr)try{sr.abort()}catch(e){}return}
+    v.st='work';if(sr)try{sr.stop()}catch(e){}
+    if(v.txt.replace(/\s/g,'').length<3){VO={st:''};renderPost();toast(t('vo_short'));return}
+    renderPost();voGo(v,draft,{said:v.txt});return;
+  }
   clearInterval(v.tm);v.keep=send&&v.st==='rec';v.len=Date.now()-(v.t0||0);
   if(v.keep){v.st='work';renderPost()}else VO={st:''};
   if(v.mr&&v.mr.state!=='inactive')v.mr.stop();
@@ -963,11 +1007,18 @@ function voSend(v){
   if(v.len<1200||!v.ch.length){VO={st:''};renderPost();toast(t('vo_short'));return}
   var d=draft,ty=(v.mr.mimeType||v.ch[0].type||''),f=new FileReader();
   f.onload=function(){
-    api('ai_voice',{audio:String(f.result).split(',')[1]||'',ext:/mp4|aac|m4a/.test(ty)?'mp4':/ogg/.test(ty)?'ogg':'webm',text:d.text||'',cat:d.cat,lang:L}).then(function(r){
+    voGo(v,d,{audio:String(f.result).split(',')[1]||'',ext:/mp4|aac|m4a/.test(ty)?'mp4':/ogg/.test(ty)?'ogg':'webm'});
+  };
+  f.readAsDataURL(new Blob(v.ch,{type:ty}));
+}
+function voGo(v,d,o){
+    o.text=d.text||'';o.cat=d.cat;o.lang=L;
+    api('ai_voice',o).then(function(r){
       if(VO!==v)return;VO={st:''};
       if(d!==draft)return;
+      if(!r.ok&&o.said)r={ok:true,raw:true,text:((d.text?d.text+'\n':'')+o.said).slice(0,600),heard:o.said,ask:'',cat:'',sub:'',price:'',vb:false,city:''};   /* Gesagtes geht nie verloren */
       if(!r.ok){toast(r.error+(r.code!==undefined?' ('+r.code+')':''));renderPost();return}
-      d.voOld={text:d.text||'',heard:d.heard,ask:d.ask,cat:d.cat,sub:d.sub,subMan:d.subMan,price:d.price,vb:d.vb,city:d.city,voOld:d.voOld};
+      d.voOld={text:o.said&&!r.raw?((d.text?d.text+'\n':'')+o.said).slice(0,600):d.text||'',heard:d.heard,ask:d.ask,cat:d.cat,sub:d.sub,subMan:d.subMan,price:d.price,vb:d.vb,city:d.city,voOld:d.voOld};
       d.text=r.text;d.heard=r.heard;d.ask=r.ask;
       if(r.cat&&d.subMan!==true&&d.cat!==WALK&&(step===1||r.cat!==WALK)){d.cat=r.cat;d.sub=r.sub;d.subMan=r.sub?'ai':false}
       if(r.price)d.price=r.price;if(r.vb)d.vb=true;
@@ -976,8 +1027,6 @@ function voSend(v){
       if(r.raw)toast(t('vo_raw'));else if(step===1&&isPeople(d.cat))toast(t('vo_ppl'));
       if(r.city)voCity(d,r.city);
     });
-  };
-  f.readAsDataURL(new Blob(v.ch,{type:ty}));
 }
 /* Gesprochenen Ort nur uebernehmen, wenn er eindeutig ist */
 function voCity(d,c){
@@ -988,7 +1037,7 @@ function voCity(d,c){
   });
 }
 function voUndo(){var o=draft.voOld;if(!o)return;Object.keys(o).forEach(function(k){draft[k]=o[k]});renderPost()}
-document.addEventListener('visibilitychange',function(){if(document.hidden&&VO.st==='rec'){voStop(false);renderPost()}});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&(VO.st==='rec'||VO.st==='live')){voStop(false);renderPost()}});
 function aiUndo(){draft.text=draft.aiOwn||'';draft.ai=false;if(draft.subMan==='ai')draft.subMan=false;renderPost()}
 /* Textfeld waechst mit, damit der ganze Text zu sehen ist */
 function taFit(e){if(!e||!e.scrollHeight)return;var o=$('postsheet'),y=o.scrollTop;e.style.height='auto';e.style.height=Math.max(96,e.scrollHeight+e.offsetHeight-e.clientHeight)+'px';o.scrollTop=y}
@@ -1018,7 +1067,7 @@ function renderPost(){
     h+='<h2>'+esc(t('p_text_t'))+'</h2><p class="lead">'+esc(t('p_text_l'))+'</p>';
     var pf='<label class="f">'+esc(t('ph_t'))+'</label>'+photoPicker();
     if(aiUse())h+=pf;   /* Vorschlag braucht das Foto zuerst */
-    h+='<label class="f">'+esc(t('p_text'))+'</label>'+voBox(false)+aiBox()+tArea()+voInfo()+zuBox();
+    h+='<label class="f">'+esc(t('p_text'))+'</label>'+voBox(false)+(VO.st==='live'?'':aiBox()+tArea()+voInfo()+zuBox());
     if(SUBS[draft.cat]){autoSub();h+='<label class="f">'+esc(t('p_cat'))+'</label>'+subPicker()+priceRow()}
     h+='<label class="f">'+esc(t('p_region'))+'</label><div class="plw"><input class="in" id="pcity" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="'+esc(t('plz_ph'))+'"></div>';
     if(!aiUse())h+=pf;
