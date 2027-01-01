@@ -889,7 +889,7 @@ function stepErr(n){
   return SUBS[draft.cat]&&draft.sub!=='schenk'&&priceCents(draft.price)===-1?'v_price':null;
 }
 /* ---------- Textvorschlag aus Fotos: nur auf Knopfdruck, Zustand schreibt der Verkaeufer ---------- */
-var ZU=['neu, unbenutzt','wie neu','gebraucht, gut erhalten','gebraucht, mit Mängeln','defekt'],AIB=false;
+var ZU=['neu, unbenutzt','wie neu','gebraucht, gut erhalten','gebraucht, mit Mängeln','defekt','ungeprüft, Funktion unbekannt'],AIB=false;
 function aiUse(){return !!ME.ai&&!!SUBS[draft.cat]&&!draft.edit}
 function zuOf(){var m=/(?:^|\n)Zustand:[ \t]*([^\n]*)/.exec(draft.text||'');return m?m[1].trim():''}
 function zuSet(i){draft.text=(draft.text||'').replace(/\n*(?:^|\n)Zustand:[^\n]*/g,'').trim().slice(0,560)+'\nZustand: '+ZU[i];renderPost()}
@@ -1152,7 +1152,7 @@ function localBad(x){
   if(/(\+?\d[\s\-\/().]*){8,}/.test(x))return 'e_phone';
   var l=x.toLowerCase();
   if(/armbrust|crossbow/.test(l)&&!/ab 18|18\+|volljährig|nur an erwachsene/.test(l))return 'e_arm';
-  if(/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/.test(l)&&!/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/.test(l))return 'e_med';
+  if(/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/.test(l)&&!/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/.test(l.replace(/ungeprüft|ungetestet/g,'')))return 'e_med';
   var w=badWord(x);if(w)return ['e_ban',w];
   return null;
 }

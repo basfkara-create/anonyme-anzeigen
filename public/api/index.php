@@ -177,7 +177,7 @@ function bad_text(string $t, string $cat = ''): ?string {
   $low = mb_strtolower($t);
   if ($cat === ADULT_CAT && preg_match('/\d\s*(€|eur\b|euro|,-)|(€|eur\b|euro)\s*\d/iu', $t)) return 'Im Bereich „Kennenlernen 18+“ sind keine Geldbeträge erlaubt.';
   if (preg_match('/armbrust|crossbow/u', $low) && !preg_match('/ab 18|18\+|volljährig|nur an erwachsene/u', $low)) return 'Armbrust: Bitte schreibe „nur ab 18“ in den Text.';
-  if (preg_match('/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/u', $low) && !preg_match('/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/u', $low)) return 'Medizingeräte: Bitte angeben, ob das Gerät defekt (nur Ersatzteile) oder geprüft ist.';
+  if (preg_match('/defibrillator|\bdefi\b|\baed\b|herzschrittmacher|beatmungsger/u', $low) && !preg_match('/defekt|bastler|ersatzteil|geprüft|getestet|funktionstüchtig|funktionsfähig/u', str_replace(['ungeprüft', 'ungetestet'], '', $low))) return 'Medizingeräte: Bitte angeben, ob das Gerät defekt (nur Ersatzteile) oder geprüft ist.';
   if (($w = banned_word($t)) !== null) return 'Das geht hier nicht: „'.$w.'“. Verboten sind Drogen, Schusswaffen, Fälschungen, Diebesgut und Kontakte außerhalb der Seite.';
   // Zusaetzliche Woerter aus der config. Mehrdeutige (Gras, Signal, Pillen ...) entscheidet die Tabelle oben nach dem Zusammenhang
   $words = preg_split('/[^\p{L}\p{N}]+/u', $low, -1, PREG_SPLIT_NO_EMPTY);
